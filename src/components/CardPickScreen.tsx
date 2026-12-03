@@ -1,0 +1,166 @@
+import React from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { BattleState, EncounterDefinition } from '../models/types';
+import { getCardById, HERO_CATALOG } from '../data/catalogs';
+import { soundFx } from '../engine/audio';
+import { GameCard } from './GameCard';
+
+interface CardPickScreenProps {
+  battle: BattleState;
+  encounter: EncounterDefinition;
+  onSelectCard: (kidId: string, cardId: string) => void;
+  onUndoKid: (kidId: string) => void;
+  onStartRound: () => void;
+}
+
+export const CardPickScreen: React.FC<CardPickScreenProps> = ({
+  battle,
+  encounter,
+  onSelectCard,
+  onUndoKid,
+  onStartRound,
+}) => {
+  const livingSlots = battle.playerSlots.filter((s) => !s.isKnockedOut);
+  const allLivingSelected =
+    livingSlots.length > 0 && livingSlots.every((s) => s.pickedCardId !== null);
+
+  return (
+    <div className="card-pick-screen">
+      <header className="card-pick-header">
+        <div className="card-pick-header-top">
+          <div className="hud-round-pill">
+            <span>⚡</span>
+            <span>ROUND {battle.round}</span>
+          </div>
+          <span className="card-pick-stage-label">
+            Stage {encounter.stage} • {encounter.name}
+          </span>
+        </div>
+        <div className="card-pick-prompt">
+          Choose 1 drawn card for each hero
+        </div>
+      </header>
+
+      <div className="card-pick-rows">
+        {battle.playerSlots.map((slot) => {
+          const hero = HERO_CATALOG.find((h) => h.id === slot.kidId);
+          const heroColor = hero?.color || '#3b82f6';
+          const isLocked = slot.pickedCardId !== null;
+
+          if (slot.isKnockedOut) {
+            return (
+              <div key={slot.kidId} className="card-pick-row is-ko">
+                <div className="pick-row-header">
+                  <div className="pick-row-kid">
+                    <div
+                      className="kid-avatar"
+                      style={{ backgroundColor: heroColor }}
+                    >
+                      {slot.name.charAt(0)}
+                    </div>
+                    <span className="pick-row-kid-name">{slot.name}</span>
+                  </div>
+                  <span className="pick-row-ko-pill">💀 KNOCKED OUT</span>
+                </div>
+                <div className="pick-row-ko-body">
+                  Out for the rest of this battle
+                </div>
+              </div>
+            );
+          }
+
+          return (
+            <div
+              key={slot.kidId}
+              className={`card-pick-row ${isLocked ? 'is-locked' : ''}`}
+              style={{ borderLeftColor: heroColor }}
+            >
+              <div className="pick-row-header">
+                <div className="pick-row-kid">
+                  <div
+                    className="kid-avatar"
+                    style={{ backgroundColor: heroColor }}
+                  >
+                    {slot.name.charAt(0)}
+                  </div>
+                  <span className="pick-row-kid-name">{slot.name}</span>
+                  <span className="pick-row-def-pill">
+                    🛡️ {slot.damageTokens}/{slot.baseDef}
+                  </span>
+                </div>
+
+                {isLocked ? (
+                  <button
+                    type="button"
+                    className="pick-undo-btn"
+                    onClick={() => {
+                      soundFx.playTap();
+                      onUndoKid(slot.kidId);
+                    }}
+                  >
+                    ↩ Undo
+                  </button>
+                ) : (
+                  <span className="pick-row-hint">Pick 1 of 2</span>
+                )}
+              </div>
+
+              <div className="pick-row-choices">
+                {slot.drawnCardIds.map((cardId) => {
+                  const card = getCardById(cardId);
+                  const isChosen = slot.pickedCardId === cardId;
+                  const isUnchosenWhileLocked = isLocked && !isChosen;
+
+                  return (
+                    <GameCard
+                      key={cardId}
+                      card={card}
+                      fillHeight
+                      selected={isChosen}
+                      dimmed={isUnchosenWhileLocked}
+                      badgeText={isChosen ? '✓' : undefined}
+                      badgeTone="green"
+                      onClick={() => {
+                        if (isChosen) {
+                          soundFx.playTap();
+                          onUndoKid(slot.kidId);
+                        } else {
+                          soundFx.playCardSnap();
+                          onSelectCard(slot.kidId, cardId);
+                        }
+                      }}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      <AnimatePresence>
+        {allLivingSelected && (
+          <motion.div
+            key="start-round-bar"
+            className="card-pick-footer"
+            initial={{ opacity: 0, y: 24 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ type: 'spring', stiffness: 360, damping: 26 }}
+          >
+            <button
+              type="button"
+              className="start-round-btn"
+              onClick={() => {
+                soundFx.playBell();
+                onStartRound();
+              }}
+            >
+              ▶ START ROUND {battle.round}
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+};

@@ -1,0 +1,53 @@
+[
+  {
+    "id": "leo",
+    "name": "Leo",
+    "nickname": "The Recess Captain",
+    "color": "#ef4444",
+    "baseDef": 8,
+    "defaultCardId": "strike_vanguard",
+    "deck": [
+      "strike_vanguard",
+      "hallway_tackle",
+      "quick_jab",
+      "pocket_sand",
+      "rally_shout",
+      "monkey_bars_drop"
+    ],
+    "bio": "Always first to the kickball diamond, fiercely loyal to his friends, and never backs down from a playground standoff."
+  },
+  {
+    "id": "maya",
+    "name": "Maya",
+    "nickname": "The Planner",
+    "color": "#3b82f6",
+    "baseDef": 9,
+    "defaultCardId": "shield_wall",
+    "deck": [
+      "shield_wall",
+      "binder_bash",
+      "calculating_block",
+      "counter_stance",
+      "focus_lens",
+      "study_guide"
+    ],
+    "bio": "Equipped with color-coded binders and a steel-spined resolve. She keeps the team grounded when chaos erupts."
+  },
+  {
+    "id": "sam",
+    "name": "Sam",
+    "nickname": "The Prankster",
+    "color": "#10b981",
+    "baseDef": 7,
+    "defaultCardId": "distraction_glare",
+    "deck": [
+      "distraction_glare",
+      "tripwire",
+      "prank_caller",
+      "smoke_bomb",
+      "underdog_spirit",
+      "rubber_band_snap"
+    ],
+    "bio": "Armed with a bottomless pocket of spitballs and rubber bands. Quick-witted and deadliest when cornered."
+  }
+]

@@ -1,0 +1,110 @@
+[
+  {
+    "id": "encounter_1",
+    "stage": 1,
+    "name": "Hallway Patrol",
+    "subtitle": "Lockers & Hall Passes",
+    "description": "The overzealous hall monitors are checking passes between 3rd and 4th period.",
+    "enemies": [
+      {
+        "kidId": "tim",
+        "name": "Monitor Tim",
+        "baseDef": 5,
+        "cardId": "whistle_blow"
+      },
+      {
+        "kidId": "becky",
+        "name": "Monitor Becky",
+        "baseDef": 6,
+        "cardId": "hall_pass_check"
+      },
+      {
+        "kidId": "ned",
+        "name": "Captain Ned",
+        "baseDef": 5,
+        "cardId": "detention_slip"
+      }
+    ]
+  },
+  {
+    "id": "encounter_2",
+    "stage": 2,
+    "name": "Math Olympians",
+    "subtitle": "Chess Club & Calculus",
+    "description": "They calculated 14 million outcomes for this encounter, and won all of them.",
+    "enemies": [
+      {
+        "kidId": "eugene",
+        "name": "Eugene",
+        "baseDef": 6,
+        "cardId": "chess_gambit"
+      },
+      {
+        "kidId": "beatrice",
+        "name": "Beatrice",
+        "baseDef": 6,
+        "cardId": "rapid_calculation"
+      },
+      {
+        "kidId": "chester",
+        "name": "Chester",
+        "baseDef": 8,
+        "cardId": "pythagoras_strike"
+      }
+    ]
+  },
+  {
+    "id": "encounter_3",
+    "stage": 3,
+    "name": "The School Bullies",
+    "subtitle": "Bicycle Racks & Bleachers",
+    "description": "The 8th grade enforcers guarding the path to the main office.",
+    "enemies": [
+      {
+        "kidId": "butch",
+        "name": "Butch",
+        "baseDef": 9,
+        "cardId": "knuckle_crack"
+      },
+      {
+        "kidId": "spike",
+        "name": "Spike",
+        "baseDef": 7,
+        "cardId": "locker_slam"
+      },
+      {
+        "kidId": "crusher",
+        "name": "Crusher",
+        "baseDef": 6,
+        "cardId": "wet_willie"
+      }
+    ]
+  },
+  {
+    "id": "encounter_4",
+    "stage": 4,
+    "name": "The Administration",
+    "subtitle": "Principal's Office (FINAL BOSS)",
+    "description": "The ultimate middle school authority. Permanent records on the line.",
+    "enemies": [
+      {
+        "kidId": "vp_briggs",
+        "name": "VP Briggs",
+        "baseDef": 10,
+        "cardId": "vp_detention"
+      },
+      {
+        "kidId": "vp_martinez",
+        "name": "VP Martinez",
+        "baseDef": 9,
+        "cardId": "vp_discipline"
+      },
+      {
+        "kidId": "principal_vance",
+        "name": "Principal Vance",
+        "baseDef": 11,
+        "cardId": "principal_expulsion"
+      }
+    ]
+  }
+]

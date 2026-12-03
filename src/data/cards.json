@@ -1,0 +1,459 @@
+[
+  {
+    "id": "strike_vanguard",
+    "name": "Strike Vanguard",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ORDER_BONUS",
+      "orderCondition": 1,
+      "effectType": "BUFF_ATK",
+      "value": 2,
+      "description": "First In Line: +2 ATK if activating 1st in the round."
+    },
+    "flavorText": "Leo rushes in before the bell even stops ringing."
+  },
+  {
+    "id": "hallway_tackle",
+    "name": "Hallway Tackle",
+    "baseAtk": 4,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "EXECUTE_BONUS",
+      "value": 2,
+      "description": "Piledriver: Deals +2 damage if target already has damage tokens."
+    },
+    "flavorText": "Watch out for the lockers!"
+  },
+  {
+    "id": "quick_jab",
+    "name": "Quick Jab",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "LIGHTNING_STRIKE",
+      "value": 1,
+      "description": "Sneak Tap: Deals 1 guaranteed bonus piercing damage."
+    },
+    "flavorText": "Two for flinching!"
+  },
+  {
+    "id": "pocket_sand",
+    "name": "Pocket Sand",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "DEBUFF_TARGET_ATK",
+      "value": 2,
+      "description": "Blinding Toss: Reduces target ATK by 2 for the rest of this round."
+    },
+    "flavorText": "Sh-sh-sha! Straight from the playground sandbox."
+  },
+  {
+    "id": "rally_shout",
+    "name": "Rally Shout",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "BUFF_NEXT_ALLY",
+      "value": 2,
+      "description": "Pep Talk: Grants +2 ATK to the next ally in activation order."
+    },
+    "flavorText": "We have lunchtime after this, stay strong!"
+  },
+  {
+    "id": "shield_wall",
+    "name": "Heavy Backpack",
+    "baseAtk": 1,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "TAUNT",
+      "value": 1,
+      "description": "Human Shield: Intercepts single-target attacks aimed at adjacent allies."
+    },
+    "flavorText": "Filled with five hardcover textbooks and a graphing calculator."
+  },
+  {
+    "id": "binder_bash",
+    "name": "Binder Bash",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "PRISTINE_BONUS",
+      "value": 2,
+      "description": "Mint Condition: Deals +2 damage if this card has 0 damage tokens."
+    },
+    "flavorText": "Trapper Keeper, 3-ring steel spine."
+  },
+  {
+    "id": "calculating_block",
+    "name": "Calculating Block",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_HIT",
+      "effectType": "DAMAGE_REDUCTION",
+      "value": 1,
+      "description": "Padded Armor: Reduces all incoming damage by 1 (minimum 1)."
+    },
+    "flavorText": "Maya already calculated the collision angle."
+  },
+  {
+    "id": "counter_stance",
+    "name": "Counter Stance",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_HIT",
+      "effectType": "REVENGE",
+      "value": 2,
+      "description": "Spike Reflex: Deals 2 damage back to any attacker."
+    },
+    "flavorText": "Pointed elbows up."
+  },
+  {
+    "id": "focus_lens",
+    "name": "Focus Lens",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "PIERCE_TAUNT",
+      "value": 1,
+      "description": "True Aim: Bypasses enemy Taunt effects."
+    },
+    "flavorText": "Adjust glasses, pinpoint weakness."
+  },
+  {
+    "id": "distraction_glare",
+    "name": "Distraction Glare",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ORDER_BONUS",
+      "orderCondition": 2,
+      "effectType": "BUFF_ATK",
+      "value": 2,
+      "description": "Mid-Battle Taunt: +2 ATK if activated 2nd in the sequence."
+    },
+    "flavorText": "Look! The blimp is crashing outside!"
+  },
+  {
+    "id": "tripwire",
+    "name": "Shoelace Tie",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "PUNISH_SLOW",
+      "value": 2,
+      "description": "Trip Hazard: Deals +2 damage if target is ordered after Sam."
+    },
+    "flavorText": "Double-knot their sneakers together when they aren't looking."
+  },
+  {
+    "id": "prank_caller",
+    "name": "Spitball Snipe",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "LIGHTNING_STRIKE",
+      "value": 2,
+      "description": "Headshot: Deals 2 direct piercing damage to target."
+    },
+    "flavorText": "Fired with pinpoint accuracy through a Bic pen tube."
+  },
+  {
+    "id": "smoke_bomb",
+    "name": "Stink Bomb",
+    "baseAtk": 1,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "EVASION_AURA",
+      "value": 1,
+      "description": "Noxious Cloud: Incoming attacks take -1 damage (minimum 1)."
+    },
+    "flavorText": "Purchased from the novelty shop at the mall."
+  },
+  {
+    "id": "underdog_spirit",
+    "name": "Underdog Spirit",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "UNDERDOG",
+      "value": 2,
+      "description": "Last Kid Standing: +2 ATK for each knocked out ally."
+    },
+    "flavorText": "When his friends go down, Sam doesn't mess around."
+  },
+  {
+    "id": "whistle_blow",
+    "name": "Whistle Blast",
+    "baseAtk": 2,
+    "ability": null,
+    "flavorText": "Ear-splitting shrill."
+  },
+  {
+    "id": "hall_pass_check",
+    "name": "Hall Pass Demanded",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ORDER_BONUS",
+      "orderCondition": 1,
+      "effectType": "BUFF_ATK",
+      "value": 1,
+      "description": "Authority Check: +1 ATK if acting 1st."
+    },
+    "flavorText": "Do you have a laminated pass signed in ink?"
+  },
+  {
+    "id": "detention_slip",
+    "name": "Detention Threat",
+    "baseAtk": 2,
+    "ability": null,
+    "flavorText": "Yellow carbon-copy paper of doom."
+  },
+  {
+    "id": "chess_gambit",
+    "name": "Queen Sacrifice",
+    "baseAtk": 4,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "UNDERDOG",
+      "value": 1,
+      "description": "Gambit: +1 ATK per knocked out teammate."
+    },
+    "flavorText": "Calculated loss for board control."
+  },
+  {
+    "id": "rapid_calculation",
+    "name": "Speed Math",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ORDER_BONUS",
+      "orderCondition": 1,
+      "effectType": "BUFF_ATK",
+      "value": 2,
+      "description": "Fast Factor: +2 ATK if acting 1st."
+    },
+    "flavorText": "Mental math completed before you blink."
+  },
+  {
+    "id": "pythagoras_strike",
+    "name": "Geometry Ruler",
+    "baseAtk": 2,
+    "ability": null,
+    "flavorText": "Clear acrylic with sharp edges."
+  },
+  {
+    "id": "locker_slam",
+    "name": "Locker Slam",
+    "baseAtk": 4,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "EXECUTE_BONUS",
+      "value": 2,
+      "description": "Intimidation: Deals +2 bonus damage if target has damage tokens."
+    },
+    "flavorText": "KICK the door shut."
+  },
+  {
+    "id": "knuckle_crack",
+    "name": "Imposing Bulk",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "TAUNT",
+      "value": 1,
+      "description": "Blockade: Intercepts attacks aimed at allies."
+    },
+    "flavorText": "No one gets past Butch."
+  },
+  {
+    "id": "wet_willie",
+    "name": "Atomic Wedgie",
+    "baseAtk": 3,
+    "ability": null,
+    "flavorText": "The ultimate humiliation."
+  },
+  {
+    "id": "vp_detention",
+    "name": "In-School Suspension",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "TAUNT",
+      "value": 1,
+      "description": "Bureaucratic Wall: Taunts all attackers."
+    },
+    "flavorText": "VP Briggs stares over horn-rimmed glasses.",
+    "isBossOnly": true
+  },
+  {
+    "id": "vp_discipline",
+    "name": "Zero Tolerance",
+    "baseAtk": 4,
+    "ability": {
+      "trigger": "ORDER_BONUS",
+      "orderCondition": 1,
+      "effectType": "BUFF_ATK",
+      "value": 2,
+      "description": "Strict Policy: +2 ATK if acting 1st."
+    },
+    "flavorText": "VP Martinez doesn't listen to excuses.",
+    "isBossOnly": true
+  },
+  {
+    "id": "principal_expulsion",
+    "name": "Permanent Record",
+    "baseAtk": 5,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "UNDERDOG",
+      "value": 2,
+      "description": "Final Authority: +2 ATK per defeated Vice Principal."
+    },
+    "flavorText": "Principal Vance signs the expulsion papers in black fountain pen.",
+    "isBossOnly": true
+  },
+  {
+    "id": "slap_bracelet",
+    "name": "Slap Bracelet",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_HIT",
+      "effectType": "REVENGE",
+      "value": 2,
+      "description": "Snap Back: Deals 2 damage back to any attacker."
+    },
+    "flavorText": "Banned in 3rd period, lethal in the hallway."
+  },
+  {
+    "id": "tamagotchi_beep",
+    "name": "Tamagotchi Alarm",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "PASSIVE",
+      "effectType": "TAUNT",
+      "value": 1,
+      "description": "Needs Attention: Intercepts single-target enemy attacks."
+    },
+    "flavorText": "BEEP BEEP! Everyone stops to check their keychain."
+  },
+  {
+    "id": "skip_it_sweep",
+    "name": "Skip-It Sweep",
+    "baseAtk": 4,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "EXECUTE_BONUS",
+      "value": 2,
+      "description": "Ankle Breaker: Deals +2 damage if target has damage tokens."
+    },
+    "flavorText": "Built-in counter says 999 rotations."
+  },
+  {
+    "id": "gel_pen_barrage",
+    "name": "Glitter Gel Pens",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "LIGHTNING_STRIKE",
+      "value": 2,
+      "description": "Neon Ink: Deals 2 guaranteed bonus piercing damage."
+    },
+    "flavorText": "Smells faintly of artificial watermelon."
+  },
+  {
+    "id": "mystery_meatloaf",
+    "name": "Mystery Meatloaf",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_HIT",
+      "effectType": "DAMAGE_REDUCTION",
+      "value": 1,
+      "description": "Indigestible: Reduces all incoming damage by 1 (minimum 1)."
+    },
+    "flavorText": "Wednesday special. Bounces when dropped."
+  },
+  {
+    "id": "walkman_blast",
+    "name": "Walkman Max Volume",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ORDER_BONUS",
+      "orderCondition": 1,
+      "effectType": "BUFF_ATK",
+      "value": 3,
+      "description": "Anti-Skip: +3 ATK if acting 1st in the round."
+    },
+    "flavorText": "Fresh AA batteries and a burned CD mix."
+  },
+  {
+    "id": "dodgeball_curve",
+    "name": "Red Rubber Dodgeball",
+    "baseAtk": 4,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "PRISTINE_BONUS",
+      "value": 2,
+      "description": "Headhunter: Deals +2 damage if this card has 0 damage tokens."
+    },
+    "flavorText": "Makes that unmistakable 'PWANG!' sound."
+  },
+  {
+    "id": "pass_note",
+    "name": "Folded Note Pass",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "BUFF_NEXT_ALLY",
+      "value": 3,
+      "description": "Secret Plan: Grants +3 ATK to the next ally who acts."
+    },
+    "flavorText": "Check YES or NO before the teacher looks up."
+  },
+  {
+    "id": "hall_pass_forgery",
+    "name": "Forged Hall Pass",
+    "baseAtk": 4,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "PIERCE_TAUNT",
+      "value": 1,
+      "description": "VIP Shortcut: Bypasses enemy Taunt effects."
+    },
+    "flavorText": "Signed in convincingly messy cursive."
+  },
+  {
+    "id": "monkey_bars_drop",
+    "name": "Monkey Bars Drop",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "PIERCE_TAUNT",
+      "value": 1,
+      "description": "Overhead Swing: Bypasses enemy Taunt effects."
+    },
+    "flavorText": "Drops straight down behind the hall monitor line."
+  },
+  {
+    "id": "study_guide",
+    "name": "Color-Coded Plan",
+    "baseAtk": 2,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "BUFF_NEXT_ALLY",
+      "value": 2,
+      "description": "Lesson Plan: Grants +2 ATK to the next ally who acts."
+    },
+    "flavorText": "Highlighted in neon yellow, pink, and blue."
+  },
+  {
+    "id": "rubber_band_snap",
+    "name": "Rubber Band Snap",
+    "baseAtk": 3,
+    "ability": {
+      "trigger": "ON_ATTACK",
+      "effectType": "EXECUTE_BONUS",
+      "value": 2,
+      "description": "Stinger: Deals +2 damage if target already has damage tokens."
+    },
+    "flavorText": "Folded twice around thumb and index finger."
+  }
+]
