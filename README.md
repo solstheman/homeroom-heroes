@@ -1,50 +1,70 @@
-# React + TypeScript + Vite
+# Homeroom Heroes
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A mobile-first, single-player tactical 3v3 card battler set in 90s/2000s middle school. Command a trio of friends (**Leo**, **Maya**, and **Sam**) through a 4-stage schoolyard gauntlet, drawing cards each round from evolving 6-card decks and drafting upgrades between battles.
 
-Currently, two official plugins are available:
+---
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+## Gameplay Overview
 
-## Expanding the ESLint configuration
+### Your Squad
+Each hero has intrinsic Defense (`baseDef`) and starts with a 6-card deck:
+- **Leo — The Recess Captain** (`8 DEF`)
+- **Maya — The Planner** (`9 DEF`)
+- **Sam — The Prankster** (`7 DEF`)
 
-If you are developing a production application, we recommend updating the configuration to enable type aware lint rules:
+### Combat Loop
+Each round flows through four phases:
+1. **Card Pick (`CARD_PICK`)**: Each living hero draws 2 cards from their `drawPile` (reshuffling `discardPile` when depleted). Tap a card to select it, tap the selected card again (or `↩ Undo`) to unselect, or tap the other card to swap directly. Once all living heroes have chosen, tap **`▶ START ROUND`**.
+2. **Player Turn (`PLAYER_TURN`)**:
+   - Enemies lock in their **top-down** targets (`0 → 1 → 2`) and display color-coded intents (`🎯 <Hero> • <X> DMG`) directly on their cards. Tap an enemy (with no hero selected) to toggle SVG targeting arrows across the arena.
+   - Tap an un-acted hero and tap an enemy to strike **immediately** with lunge/hit-flash/shake choreography and synthesized Web Audio FX.
+   - Long-press (or right-click on desktop) any unit card to open the detailed `CardInspectorModal`.
+   - Tap **`END TURN`** beneath the player squad when ready.
+3. **Enemy Turn (`ENEMY_TURN`)**: Surviving enemies execute their committed actions sequentially top-down (`0 → 1 → 2`).
+4. **Resolution & Knockouts**: Units accumulate damage tokens against their intrinsic `baseDef`; reaching `damageTokens >= baseDef` knocks a unit out immediately.
 
-- Configure the top-level `parserOptions` property like this:
+### 4-Stage Gauntlet & Booster Drafts
+1. **Stage 1: Hallway Patrol** *(Monitor Tim, Monitor Becky, Captain Ned)* → Booster Pack
+2. **Stage 2: Math Olympians** *(Eugene, Beatrice, Chester)* → Booster Pack
+3. **Stage 3: The School Bullies** *(Butch, Spike, Crusher)* → Booster Pack
+4. **Stage 4 (Boss): The Administration** *(VP Briggs, VP Martinez, Principal Vance)* → Run Victory Screen
 
-```js
-export default tseslint.config({
-  languageOptions: {
-    // other options...
-    parserOptions: {
-      project: ['./tsconfig.node.json', './tsconfig.app.json'],
-      tsconfigRootDir: import.meta.dirname,
-    },
-  },
-})
+Between stages 1–3, the **3×3 Booster Pack Draft** shows 3 square booster choices above each hero's 6-card deck using the unified `GameCard` component. Pick a booster card, then choose which deck card to replace (or use the contextual **`SKIP` / `NEXT →`** button to step through Leo, Maya, and Sam).
+
+---
+
+## Architecture
+
+- **`src/engine/`**: Pure TypeScript game engine (`battleEngine.ts`, `runManager.ts`) with zero DOM/React dependencies, plus Web Audio synthesizer (`audio.ts`).
+- **`src/data/`**: Portable JSON catalogs (`cards.json`, `heroes.json`, `encounters.json`) and catalog helpers (`catalogs.ts`).
+- **`src/models/`**: Shared types (`types.ts`), squad metadata (`squad.ts`), and combat animation definitions (`combatFeedback.ts`).
+- **`src/components/`**: Mobile-portrait React UI (`390px–430px`) powered by Framer Motion (`CardPickScreen.tsx`, `Arena.tsx`, `PackDraftScreen.tsx`, `GameCard.tsx`, `CardInspectorModal.tsx`, etc.).
+- **`tests/`**: Vitest unit test suite (`battleEngine.test.ts`).
+
+The entire campaign and combat state lives in a single JSON-serializable `RunStateJSON` structure persisted automatically to `localStorage` (`homeroom_heroes_run_state_v5`).
+
+For full architecture diagrams, rules documentation, and upcoming work, see [plan.md](./plan.md).
+
+---
+
+## Getting Started
+
+### Prerequisites
+- Node.js & npm
+
+### Install & Run
+
+```bash
+npm install
+npm run dev
 ```
 
-- Replace `tseslint.configs.recommended` to `tseslint.configs.recommendedTypeChecked` or `tseslint.configs.strictTypeChecked`
-- Optionally add `...tseslint.configs.stylisticTypeChecked`
-- Install [eslint-plugin-react](https://github.com/jsx-eslint/eslint-plugin-react) and update the config:
+### Scripts
 
-```js
-// eslint.config.js
-import react from 'eslint-plugin-react'
-
-export default tseslint.config({
-  // Set the react version
-  settings: { react: { version: '18.3' } },
-  plugins: {
-    // Add the react plugin
-    react,
-  },
-  rules: {
-    // other rules...
-    // Enable its recommended rules
-    ...react.configs.recommended.rules,
-    ...react.configs['jsx-runtime'].rules,
-  },
-})
-```
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the Vite development server |
+| `npm test` | Run the Vitest unit test suite (`vitest run`) |
+| `npm run build` | Type-check (`tsc -b`) and build for production (`vite build`) |
+| `npm run lint` | Run ESLint across the project |
+| `npm run preview` | Preview the production build locally |
