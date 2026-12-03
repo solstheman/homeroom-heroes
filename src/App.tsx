@@ -33,8 +33,30 @@ import { CombatLogModal } from './components/CombatLogModal';
 import { VictoryDefeatModal } from './components/VictoryDefeatModal';
 import { PackDraftScreen } from './components/PackDraftScreen';
 import { RunCompleteScreen } from './components/RunCompleteScreen';
+import { TitleScreen } from './components/TitleScreen';
 
 const STORAGE_KEY = 'homeroom_heroes_run_state_v5';
+
+function hasRunProgress(run: RunStateJSON): boolean {
+  if (
+    run.isRunComplete ||
+    run.isRunDefeated ||
+    run.pendingBoosterPack !== null ||
+    run.currentEncounterIndex > 0
+  ) {
+    return true;
+  }
+  const battle = run.activeBattle;
+  if (!battle) return false;
+  if (
+    battle.round > 1 ||
+    battle.phase !== 'CARD_PICK' ||
+    battle.winner !== null
+  ) {
+    return true;
+  }
+  return battle.playerSlots.some((s) => s.pickedCardId !== null);
+}
 
 function recoverInterruptedEnemyTurn(battle: BattleState): BattleState {
   if (battle.phase !== 'ENEMY_TURN' || battle.winner !== null) {
@@ -79,6 +101,7 @@ export default function App() {
   const [selectedKidId, setSelectedKidId] = useState<string | null>(null);
   const [inspectedEnemyIndex, setInspectedEnemyIndex] = useState<number | null>(null);
   const [inspectedSlot, setInspectedSlot] = useState<BattleSlot | null>(null);
+  const [showTitleScreen, setShowTitleScreen] = useState(true);
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [isMuted, setIsMuted] = useState(() => soundFx.getMuted());
   const [isAnimating, setIsAnimating] = useState(false);
@@ -440,6 +463,24 @@ export default function App() {
     setInspectedEnemyIndex(null);
     setRun((prev) => ({ ...prev, activeBattle: nextBattle }));
   };
+
+  if (showTitleScreen) {
+    return (
+      <div className="device-viewport">
+        <TitleScreen
+          run={run}
+          hasSavedProgress={hasRunProgress(run)}
+          isMuted={isMuted}
+          onToggleMute={handleToggleMute}
+          onContinueRun={() => setShowTitleScreen(false)}
+          onStartNewRun={() => {
+            handleRestart();
+            setShowTitleScreen(false);
+          }}
+        />
+      </div>
+    );
+  }
 
   if (run.isRunComplete) {
     return (

@@ -1,5 +1,8 @@
 import React from 'react';
 import { CardDefinition } from '../models/types';
+import { getAbilityTagInfo } from '../models/cardUi';
+import { useLongPress } from '../hooks/useLongPress';
+import { soundFx } from '../engine/audio';
 
 export interface GameCardProps {
   card: CardDefinition;
@@ -12,21 +15,7 @@ export interface GameCardProps {
   compact?: boolean;
   fillHeight?: boolean;
   onClick?: () => void;
-}
-
-function getTriggerTag(card: CardDefinition): string | null {
-  if (!card.ability) return null;
-  if (card.ability.trigger === 'ORDER_BONUS') {
-    return card.ability.orderCondition === 1
-      ? '1ST'
-      : card.ability.orderCondition === 2
-      ? '2ND'
-      : '3RD';
-  }
-  if (card.ability.trigger === 'ON_ATTACK') return 'ATK';
-  if (card.ability.trigger === 'ON_HIT') return 'HIT';
-  if (card.ability.trigger === 'PASSIVE') return 'PASSIVE';
-  return null;
+  onInspect?: (card: CardDefinition) => void;
 }
 
 /**
@@ -44,50 +33,71 @@ export const GameCard: React.FC<GameCardProps> = ({
   compact = false,
   fillHeight = false,
   onClick,
+  onInspect,
 }) => {
-  const triggerTag = getTriggerTag(card);
+  const abilityTag = getAbilityTagInfo(card);
+
+  const longPressHandlers = useLongPress({
+    onLongPress: () => {
+      if (!onInspect) return;
+      soundFx.playCardSnap();
+      onInspect(card);
+    },
+    onClick: () => {
+      if (disabled) return;
+      onClick?.();
+    },
+  });
 
   return (
     <button
       type="button"
-      disabled={disabled}
-      onClick={onClick}
+      aria-disabled={disabled || undefined}
+      {...longPressHandlers}
       className={[
         'game-card',
         compact ? 'is-compact' : '',
         fillHeight ? 'is-fill' : '',
         selected ? 'is-selected' : '',
+        disabled ? 'is-disabled' : '',
         dimmed ? 'is-dimmed' : '',
         swapCandidate ? 'is-swap-candidate' : '',
       ]
         .filter(Boolean)
         .join(' ')}
-      title={card.ability ? `${card.name}: ${card.ability.description}` : card.name}
+      title={
+        card.ability
+          ? `${card.name}: ${card.ability.description}`
+          : card.name
+      }
     >
       <div className="game-card-accent" />
 
-      <div className="game-card-header">
-        <span className="game-card-title">{card.name}</span>
-        {badgeText && (
-          <span className={`game-card-badge tone-${badgeTone}`}>
-            {badgeText}
+      <div className="game-card-top">
+        <div className="game-card-header">
+          <span className="game-card-title">{card.name}</span>
+          {badgeText && (
+            <span className={`game-card-badge tone-${badgeTone}`}>
+              {badgeText}
+            </span>
+          )}
+        </div>
+
+        <div className="game-card-stats-row">
+          <span className="stat-atk">⚔️ {card.baseAtk}</span>
+          {card.shield !== undefined && card.shield > 0 && (
+            <span className="stat-shield">🔰 +{card.shield}</span>
+          )}
+        </div>
+      </div>
+
+      {abilityTag && (
+        <div className="game-card-tags-row">
+          <span className={`game-card-ability-tag tone-${abilityTag.tone}`}>
+            {abilityTag.label}
           </span>
-        )}
-      </div>
-
-      <div className="game-card-stats-row">
-        <span className="stat-atk">⚔️ {card.baseAtk}</span>
-        {card.shield !== undefined && card.shield > 0 && (
-          <span className="stat-shield">🔰 +{card.shield}</span>
-        )}
-        {triggerTag && <span className="game-card-trigger">{triggerTag}</span>}
-      </div>
-
-      <div
-        className={`game-card-body ${card.ability ? '' : 'is-flavor'}`}
-      >
-        {card.ability ? card.ability.description : `"${card.flavorText}"`}
-      </div>
+        </div>
+      )}
     </button>
   );
 };

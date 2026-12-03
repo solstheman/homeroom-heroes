@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { BattleState } from '../models/types';
+import { HERO_CATALOG } from '../data/catalogs';
 import { getEnemyIntentInfo } from '../engine/battleEngine';
 
 interface TargetingVectorsProps {
@@ -14,6 +15,7 @@ interface AttackVector {
   x2: number;
   y2: number;
   damage: number;
+  color: string;
 }
 
 interface BuffVector {
@@ -63,6 +65,12 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
         const playerElem = document.getElementById(
           `player-slot-${intent.effectiveTargetIndex}`
         );
+        const targetSlot = battle.playerSlots[intent.effectiveTargetIndex];
+        const targetHero = targetSlot
+          ? HERO_CATALOG.find((h) => h.id === targetSlot.kidId)
+          : null;
+        const targetColor = targetHero?.color || '#f43f5e';
+
         if (playerElem) {
           const pRect = playerElem.getBoundingClientRect();
           setAttackVector({
@@ -71,6 +79,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
             x2: pRect.right - containerRect.left,
             y2: pRect.top + pRect.height / 2 - containerRect.top,
             damage: intent.projectedDamage,
+            color: targetColor,
           });
         } else {
           setAttackVector(null);
@@ -138,7 +147,10 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
           refY="3.5"
           orient="auto"
         >
-          <polygon points="0 0, 7 3.5, 0 7" fill="#f43f5e" />
+          <polygon
+            points="0 0, 7 3.5, 0 7"
+            fill={attackVector?.color || '#f43f5e'}
+          />
         </marker>
         <marker
           id="intent-arrowhead-buff"
@@ -161,20 +173,21 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
         const pathData = `M ${attackVector.x1} ${attackVector.y1} C ${cx1} ${cy1}, ${cx2} ${cy2}, ${attackVector.x2} ${attackVector.y2}`;
         const midX = (attackVector.x1 + attackVector.x2) / 2;
         const midY = (attackVector.y1 + attackVector.y2) / 2;
+        const vectorColor = attackVector.color;
 
         return (
           <g>
             <path
               d={pathData}
               fill="none"
-              stroke="#f43f5e"
+              stroke={vectorColor}
               strokeWidth="4"
               strokeOpacity="0.25"
             />
             <path
               d={pathData}
               fill="none"
-              stroke="#f43f5e"
+              stroke={vectorColor}
               strokeWidth="2.5"
               strokeDasharray="6 4"
               className="targeting-line"
@@ -187,14 +200,14 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
               height="20"
               rx="10"
               fill="#121824"
-              stroke="#f43f5e"
+              stroke={vectorColor}
               strokeWidth="1.5"
             />
             <text
               x={midX}
               y={midY + 3.5}
               textAnchor="middle"
-              fill="#fda4af"
+              fill="#f8fafc"
               fontSize="9"
               fontWeight="800"
               fontFamily="var(--font-mono)"

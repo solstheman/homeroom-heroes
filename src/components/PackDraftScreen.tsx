@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { EncounterDefinition, SquadMember } from '../models/types';
+import { CardDefinition, EncounterDefinition, SquadMember } from '../models/types';
 import { DraftPick } from '../engine/runManager';
 import { getCardById, HERO_CATALOG } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
 import { GameCard } from './GameCard';
+import { CardDetailsModal } from './CardDetailsModal';
 
 interface PackDraftScreenProps {
   squad: SquadMember[];
@@ -29,6 +30,9 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
 }) => {
   const [activeTabKidId, setActiveTabKidId] = useState<string>(
     squad[0]?.kidId || 'leo'
+  );
+  const [inspectedCard, setInspectedCard] = useState<CardDefinition | null>(
+    null
   );
 
   const [draftSelections, setDraftSelections] = useState<
@@ -201,7 +205,7 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
         </div>
         <h2 className="draft-title">Upgrade Your Squad ({resolvedCount}/3)</h2>
         <p className="draft-subtitle">
-          Pick 1 card to swap into {activeMember.name}&apos;s deck, or skip.
+          Pick 1 card to swap into {activeMember.name}&apos;s deck, or skip. Hold any card for details.
         </p>
       </header>
 
@@ -265,6 +269,7 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
                     badgeText={isPicked ? 'PICKED' : undefined}
                     badgeTone="gold"
                     onClick={() => handleSelectBoosterCard(card.id)}
+                    onInspect={(inspected) => setInspectedCard(inspected)}
                   />
                 </motion.div>
               );
@@ -319,6 +324,7 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
                       handleSelectSwapSlot(origCardId);
                     }
                   }}
+                  onInspect={(inspected) => setInspectedCard(inspected)}
                 />
               );
             })}
@@ -335,6 +341,13 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
           {primaryLabel}
         </button>
       </footer>
+
+      {inspectedCard && (
+        <CardDetailsModal
+          card={inspectedCard}
+          onClose={() => setInspectedCard(null)}
+        />
+      )}
     </div>
   );
 };

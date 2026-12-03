@@ -83,6 +83,14 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
       } ${isSelected ? 'selected-attacker' : ''} ${
         isEnemyTarget && !slot.isKnockedOut ? 'enemy-intent-target' : ''
       } ${slot.hasTaunt ? 'has-taunt' : ''} ${isLunging ? 'lunging-card' : ''}`}
+      style={
+        !isSelected && isEnemyTarget && !slot.isKnockedOut
+          ? {
+              borderColor: avatarBg,
+              boxShadow: `0 0 0 1px ${avatarBg}, 0 4px 14px ${avatarBg}59`,
+            }
+          : undefined
+      }
       animate={getSlotMotionAnimate(isLunging, isHit, true)}
       transition={getSlotMotionTransition(isHit)}
       {...longPressHandlers}

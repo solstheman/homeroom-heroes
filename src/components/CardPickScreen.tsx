@@ -1,9 +1,10 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BattleState, EncounterDefinition } from '../models/types';
+import { BattleState, CardDefinition, EncounterDefinition } from '../models/types';
 import { getCardById, HERO_CATALOG } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
 import { GameCard } from './GameCard';
+import { CardDetailsModal } from './CardDetailsModal';
 
 interface CardPickScreenProps {
   battle: BattleState;
@@ -20,6 +21,10 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
   onUndoKid,
   onStartRound,
 }) => {
+  const [inspectedCard, setInspectedCard] = useState<CardDefinition | null>(
+    null
+  );
+
   const livingSlots = battle.playerSlots.filter((s) => !s.isKnockedOut);
   const allLivingSelected =
     livingSlots.length > 0 && livingSlots.every((s) => s.pickedCardId !== null);
@@ -37,7 +42,7 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
           </span>
         </div>
         <div className="card-pick-prompt">
-          Choose 1 drawn card for each hero
+          Tap 1 card per hero • Hold any card for details
         </div>
       </header>
 
@@ -129,6 +134,7 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
                           onSelectCard(slot.kidId, cardId);
                         }
                       }}
+                      onInspect={(inspected) => setInspectedCard(inspected)}
                     />
                   );
                 })}
@@ -161,6 +167,13 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
           </motion.div>
         )}
       </AnimatePresence>
+
+      {inspectedCard && (
+        <CardDetailsModal
+          card={inspectedCard}
+          onClose={() => setInspectedCard(null)}
+        />
+      )}
     </div>
   );
 };
