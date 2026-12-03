@@ -64,7 +64,22 @@ npm run dev
 | Command | Description |
 | --- | --- |
 | `npm run dev` | Start the Vite development server |
+| `npm run dev:host` | Expose the dev server on your LAN for mobile browser testing |
 | `npm test` | Run the Vitest unit test suite (`vitest run`) |
 | `npm run build` | Type-check (`tsc -b`) and build for production (`vite build`) |
 | `npm run lint` | Run ESLint across the project |
 | `npm run preview` | Preview the production build locally |
+| `npm run cap:sync` | Build `dist/` and sync web assets into native Capacitor projects |
+| `npm run cap:android` | Build, sync, and open the Android project in Android Studio |
+
+### Android Mobile App (Capacitor)
+Capacitor is configured in [capacitor.config.ts](./capacitor.config.ts) (`com.homeroomheroes.app`) with the native Android project in `android/`.
+
+1. Build and sync updated web assets into Android:
+   ```bash
+   npm run cap:sync
+   ```
+2. Open in Android Studio to build/run on a device or emulator:
+   ```bash
+   npx cap open android
+   ```
