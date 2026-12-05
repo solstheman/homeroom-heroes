@@ -6,7 +6,7 @@ import {
   getSlotMotionAnimate,
   getSlotMotionTransition,
 } from '../models/combatFeedback';
-import { getCardById, HERO_CATALOG } from '../data/catalogs';
+import { getCardById, HERO_CATALOG, isShieldCard } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
 import { useLongPress } from '../hooks/useLongPress';
 import { SlotCombatEffects } from './SlotCombatEffects';
@@ -15,11 +15,13 @@ interface PlayerSlotCardProps {
   slot: BattleSlot;
   index: number;
   isSelected: boolean;
+  isShieldTargetable: boolean;
   isEnemyTarget: boolean;
   isPlayerTurn: boolean;
   isAnimating: boolean;
   animationState: CombatAnimationState;
   onSelectKid: (kidId: string) => void;
+  onShieldAlly: (targetPlayerIndex: number) => void;
   onInspectCard: (slot: BattleSlot) => void;
   onClearSelections: () => void;
 }
@@ -28,19 +30,22 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
   slot,
   index,
   isSelected,
+  isShieldTargetable,
   isEnemyTarget,
   isPlayerTurn,
   isAnimating,
   animationState,
   onSelectKid,
+  onShieldAlly,
   onInspectCard,
   onClearSelections,
 }) => {
   const card = getCardById(slot.cardId);
+  const shieldCard = isShieldCard(card);
   const heroMeta = HERO_CATALOG.find((h) => h.id === slot.kidId);
   const avatarBg = heroMeta?.color || '#3b82f6';
-  const isBuffed = slot.currentAtk > card.baseAtk;
-  const isDebuffed = slot.currentAtk < card.baseAtk;
+  const isBuffed = !shieldCard && slot.currentAtk > card.baseAtk;
+  const isDebuffed = !shieldCard && slot.currentAtk < card.baseAtk;
   const canAct = isPlayerTurn && !isAnimating && !slot.isKnockedOut && !slot.hasActed;
 
   const isLunging =
@@ -65,6 +70,10 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
         onClearSelections();
         return;
       }
+      if (isShieldTargetable) {
+        onShieldAlly(index);
+        return;
+      }
       if (slot.hasActed) {
         soundFx.playTap();
         onClearSelections();
@@ -79,12 +88,14 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
     <motion.div
       id={`player-slot-${index}`}
       className={`slot-card ${slot.isKnockedOut ? 'knocked-out' : ''} ${
-        slot.hasActed && !slot.isKnockedOut ? 'acted-card' : ''
+        slot.hasActed && !slot.isKnockedOut && !isShieldTargetable ? 'acted-card' : ''
       } ${isSelected ? 'selected-attacker' : ''} ${
-        isEnemyTarget && !slot.isKnockedOut ? 'enemy-intent-target' : ''
-      } ${slot.hasTaunt ? 'has-taunt' : ''} ${isLunging ? 'lunging-card' : ''}`}
+        isShieldTargetable ? 'shieldable-ally' : ''
+      } ${isEnemyTarget && !slot.isKnockedOut ? 'enemy-intent-target' : ''} ${
+        slot.hasTaunt ? 'has-taunt' : ''
+      } ${isLunging ? 'lunging-card' : ''}`}
       style={
-        !isSelected && isEnemyTarget && !slot.isKnockedOut
+        !isSelected && !isShieldTargetable && isEnemyTarget && !slot.isKnockedOut
           ? {
               borderColor: avatarBg,
               boxShadow: `0 0 0 1px ${avatarBg}, 0 4px 14px ${avatarBg}59`,
@@ -94,7 +105,11 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
       animate={getSlotMotionAnimate(isLunging, isHit, true)}
       transition={getSlotMotionTransition(isHit)}
       {...longPressHandlers}
-      title="Tap to select • Long-press for details"
+      title={
+        isShieldTargetable
+          ? 'Tap to shield teammate • Long-press for details'
+          : 'Tap to select • Long-press for details'
+      }
     >
       <SlotCombatEffects
         isHit={isHit}
@@ -118,14 +133,24 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
       </div>
 
       <div className="slot-stats-row">
-        <div
-          className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${
-            isDebuffed ? 'is-debuffed' : ''
-          }`}
-        >
-          <span>⚔️</span>
-          <span>{slot.currentAtk}</span>
-        </div>
+        {shieldCard ? (
+          <div
+            className="stat-shield"
+            title={`Grants +${card.shield} Round Shield to target teammate`}
+          >
+            <span>🔰</span>
+            <span>+{card.shield}</span>
+          </div>
+        ) : (
+          <div
+            className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${
+              isDebuffed ? 'is-debuffed' : ''
+            }`}
+          >
+            <span>⚔️</span>
+            <span>{slot.currentAtk}</span>
+          </div>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {slot.shieldTokens > 0 && !slot.isKnockedOut && (
@@ -157,8 +182,25 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
 
       {!slot.isKnockedOut && (
         <div className="slot-footer-row">
-          {slot.hasActed ? (
+          {isShieldTargetable ? (
+            <span className="status-pill shield-prompt">🔰 SHIELD</span>
+          ) : slot.hasActed ? (
             <span className="status-pill acted">✓ ACTED #{slot.order}</span>
+          ) : isSelected && shieldCard ? (
+            <>
+              <span className="status-pill selected">PICK ALLY</span>
+              <button
+                type="button"
+                className="status-pill self-shield-btn"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onShieldAlly(index);
+                }}
+              >
+                🔰 SELF
+              </button>
+            </>
           ) : isSelected ? (
             <span className="status-pill selected">PICK TARGET →</span>
           ) : canAct ? (
@@ -175,11 +217,13 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
 interface PlayerSquadColumnProps {
   playerSlots: BattleSlot[];
   selectedKidId: string | null;
+  isSelectedShieldCard: boolean;
   inspectedEnemyTargetIndex: number | null;
   isPlayerTurn: boolean;
   isAnimating: boolean;
   animationState: CombatAnimationState;
   onSelectKid: (kidId: string) => void;
+  onShieldAlly: (targetPlayerIndex: number) => void;
   onInspectCard: (slot: BattleSlot) => void;
   onClearSelections: () => void;
   onEndTurn: () => void;
@@ -188,11 +232,13 @@ interface PlayerSquadColumnProps {
 export const PlayerSquadColumn: React.FC<PlayerSquadColumnProps> = ({
   playerSlots,
   selectedKidId,
+  isSelectedShieldCard,
   inspectedEnemyTargetIndex,
   isPlayerTurn,
   isAnimating,
   animationState,
   onSelectKid,
+  onShieldAlly,
   onInspectCard,
   onClearSelections,
   onEndTurn,
@@ -204,21 +250,33 @@ export const PlayerSquadColumn: React.FC<PlayerSquadColumnProps> = ({
   return (
     <div className="squad-column player-squad">
       <div className="squad-cards-list">
-        {playerSlots.map((slot, idx) => (
-          <PlayerSlotCard
-            key={slot.kidId}
-            slot={slot}
-            index={idx}
-            isSelected={selectedKidId === slot.kidId}
-            isEnemyTarget={inspectedEnemyTargetIndex === idx}
-            isPlayerTurn={isPlayerTurn}
-            isAnimating={isAnimating}
-            animationState={animationState}
-            onSelectKid={onSelectKid}
-            onInspectCard={onInspectCard}
-            onClearSelections={onClearSelections}
-          />
-        ))}
+        {playerSlots.map((slot, idx) => {
+          const isSelected = selectedKidId === slot.kidId;
+          const isShieldTargetable =
+            isPlayerTurn &&
+            !isAnimating &&
+            isSelectedShieldCard &&
+            !isSelected &&
+            !slot.isKnockedOut;
+
+          return (
+            <PlayerSlotCard
+              key={slot.kidId}
+              slot={slot}
+              index={idx}
+              isSelected={isSelected}
+              isShieldTargetable={isShieldTargetable}
+              isEnemyTarget={inspectedEnemyTargetIndex === idx}
+              isPlayerTurn={isPlayerTurn}
+              isAnimating={isAnimating}
+              animationState={animationState}
+              onSelectKid={onSelectKid}
+              onShieldAlly={onShieldAlly}
+              onInspectCard={onInspectCard}
+              onClearSelections={onClearSelections}
+            />
+          );
+        })}
       </div>
 
       {isPlayerTurn ? (

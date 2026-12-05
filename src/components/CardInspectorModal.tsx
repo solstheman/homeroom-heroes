@@ -1,6 +1,6 @@
 import React from 'react';
 import { BattleSlot, BattleState } from '../models/types';
-import { getCardById, HERO_CATALOG } from '../data/catalogs';
+import { getCardById, HERO_CATALOG, isShieldCard } from '../data/catalogs';
 import { getEnemyIntentInfo } from '../engine/battleEngine';
 import { soundFx } from '../engine/audio';
 import { CardDetailsCard } from './CardDetailsModal';
@@ -19,6 +19,7 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
   if (!slot) return null;
 
   const card = getCardById(slot.cardId);
+  const shieldCard = isShieldCard(card);
   const heroMeta = HERO_CATALOG.find((h) => h.id === slot.kidId);
   const sideSlots = slot.isAlly ? battle.playerSlots : battle.enemySlots;
 
@@ -44,16 +45,22 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
     : -1;
   const enemyIntent =
     enemyIndex !== -1 ? getEnemyIntentInfo(battle, enemyIndex) : null;
+  const isShieldIntent = enemyIntent?.intentKind === 'SHIELD';
   const intentTargetSlot =
     enemyIntent?.effectiveTargetIndex !== null &&
     enemyIntent?.effectiveTargetIndex !== undefined
-      ? battle.playerSlots[enemyIntent.effectiveTargetIndex]
+      ? isShieldIntent
+        ? battle.enemySlots[enemyIntent.effectiveTargetIndex]
+        : battle.playerSlots[enemyIntent.effectiveTargetIndex]
       : null;
   const intentTargetName = intentTargetSlot?.name ?? null;
-  const intentTargetHero = intentTargetSlot
-    ? HERO_CATALOG.find((h) => h.id === intentTargetSlot.kidId)
-    : null;
-  const intentColor = intentTargetHero?.color || '#fda4af';
+  const intentTargetHero =
+    !isShieldIntent && intentTargetSlot
+      ? HERO_CATALOG.find((h) => h.id === intentTargetSlot.kidId)
+      : null;
+  const intentColor = isShieldIntent
+    ? '#22d3ee'
+    : intentTargetHero?.color || '#fda4af';
 
   return (
       <div
@@ -106,20 +113,30 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
 
           <div className="inspector-body">
             <div className="inspector-stats-grid">
-              <div className="stat-box">
-                <div className="stat-box-label">Effective Attack</div>
-                <div className="stat-box-val atk">⚔️ {slot.currentAtk}</div>
-                <div className="stat-modifier-breakdown">
-                  Base: {card.baseAtk}
-                  {orderBonusActive &&
-                    ` + ${card.ability?.value} (Order #${slot.order})`}
-                  {underdogBonusActive && ` + ${underdogBonusVal} (Underdog)`}
-                  {slot.roundAtkModifier !== 0 &&
-                    ` ${slot.roundAtkModifier > 0 ? '+' : '-'} ${Math.abs(
-                      slot.roundAtkModifier
-                    )} (Round Mod)`}
+              {shieldCard ? (
+                <div className="stat-box">
+                  <div className="stat-box-label">Round Shield Grant</div>
+                  <div className="stat-box-val def">🔰 +{card.shield}</div>
+                  <div className="stat-modifier-breakdown">
+                    Targets a teammate for the round
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div className="stat-box">
+                  <div className="stat-box-label">Effective Attack</div>
+                  <div className="stat-box-val atk">⚔️ {slot.currentAtk}</div>
+                  <div className="stat-modifier-breakdown">
+                    Base: {card.baseAtk}
+                    {orderBonusActive &&
+                      ` + ${card.ability?.value} (Order #${slot.order})`}
+                    {underdogBonusActive && ` + ${underdogBonusVal} (Underdog)`}
+                    {slot.roundAtkModifier !== 0 &&
+                      ` ${slot.roundAtkModifier > 0 ? '+' : '-'} ${Math.abs(
+                        slot.roundAtkModifier
+                      )} (Round Mod)`}
+                  </div>
+                </div>
+              )}
 
               <div className="stat-box">
                 <div className="stat-box-label">Defense &amp; Shield</div>
@@ -139,9 +156,6 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
                 </div>
                 <div className="stat-modifier-breakdown">
                   Intrinsic DEF
-                  {card.shield
-                    ? ` • Card grants +${card.shield} Round Shield`
-                    : ''}
                 </div>
               </div>
             </div>
@@ -204,16 +218,27 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
                 }}
               >
                 <strong>Round Intent (#{enemyIndex + 1} top-down):</strong>{' '}
-                Targeting {intentTargetName || 'none'} for{' '}
-                {enemyIntent.projectedDamage} DMG
-                {enemyIntent.isRedirectedByTaunt ? ' (Redirected by Taunt)' : ''}
-                {enemyIntent.buffTargetIndex !== null && (
-                  <span>
-                    {' '}
-                    • Also buffs{' '}
-                    {battle.enemySlots[enemyIntent.buffTargetIndex]?.name} (+
-                    {enemyIntent.buffAmount} ATK)
-                  </span>
+                {isShieldIntent ? (
+                  <>
+                    Shields {intentTargetName || 'teammate'} for +
+                    {enemyIntent.projectedShield} 🔰
+                  </>
+                ) : (
+                  <>
+                    Targeting {intentTargetName || 'none'} for{' '}
+                    {enemyIntent.projectedDamage} DMG
+                    {enemyIntent.isRedirectedByTaunt
+                      ? ' (Redirected by Taunt)'
+                      : ''}
+                    {enemyIntent.buffTargetIndex !== null && (
+                      <span>
+                        {' '}
+                        • Also buffs{' '}
+                        {battle.enemySlots[enemyIntent.buffTargetIndex]?.name}{' '}
+                        (+{enemyIntent.buffAmount} ATK)
+                      </span>
+                    )}
+                  </>
                 )}
               </div>
             )}

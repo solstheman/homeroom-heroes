@@ -3,7 +3,7 @@ export interface SlotRef {
   index: number;
 }
 
-export type CalloutTone = 'damage' | 'buff' | 'taunt' | 'ko' | 'counter';
+export type CalloutTone = 'damage' | 'buff' | 'shield' | 'taunt' | 'ko' | 'counter';
 
 export interface FloatingCallout {
   id: string;

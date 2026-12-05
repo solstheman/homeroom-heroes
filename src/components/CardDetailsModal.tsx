@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { CardDefinition } from '../models/types';
+import { isShieldCard } from '../data/catalogs';
 import { getAbilityTagInfo } from '../models/cardUi';
 import { soundFx } from '../engine/audio';
 
@@ -14,6 +15,7 @@ export const CardDetailsCard: React.FC<CardDetailsCardProps> = ({
   inline = false,
 }) => {
   const abilityTag = getAbilityTagInfo(card);
+  const shieldCard = isShieldCard(card);
 
   return (
     <div
@@ -30,11 +32,12 @@ export const CardDetailsCard: React.FC<CardDetailsCardProps> = ({
           <h2 className="card-details-title">{card.name}</h2>
         )}
         <div className="card-details-stats">
-          <span className="card-details-stat atk">⚔️ {card.baseAtk}</span>
-          {card.shield !== undefined && card.shield > 0 && (
+          {shieldCard ? (
             <span className="card-details-stat shield">
               🔰 +{card.shield}
             </span>
+          ) : (
+            <span className="card-details-stat atk">⚔️ {card.baseAtk}</span>
           )}
         </div>
       </div>
@@ -42,7 +45,9 @@ export const CardDetailsCard: React.FC<CardDetailsCardProps> = ({
       {!inline && (
         <div className="card-details-art-band" aria-hidden="true">
           <span className="card-details-emblem">
-            {abilityTag?.tone === 'atk'
+            {abilityTag?.tone === 'shield'
+              ? '🔰'
+              : abilityTag?.tone === 'atk'
               ? '⚡'
               : abilityTag?.tone === 'hit'
               ? '🛡️'
@@ -69,6 +74,8 @@ export const CardDetailsCard: React.FC<CardDetailsCardProps> = ({
         <p className="card-details-description">
           {card.ability
             ? card.ability.description
+            : shieldCard
+            ? `Grants +${card.shield} Shield to a teammate for the round. Absorbs damage from attacks before DEF.`
             : `Deals ${card.baseAtk} damage with no extra card ability.`}
         </p>
       </div>

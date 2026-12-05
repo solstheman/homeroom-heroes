@@ -27,6 +27,10 @@ export function getKidById(id: string): KidDefinition {
   return hero;
 }
 
+export function isShieldCard(card: CardDefinition): boolean {
+  return (card.shield ?? 0) > 0;
+}
+
 export function getEncounterById(id: string): EncounterDefinition {
   const encounter = encounterMap.get(id);
   if (!encounter) {

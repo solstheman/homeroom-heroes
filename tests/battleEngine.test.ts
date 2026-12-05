@@ -28,7 +28,7 @@ import {
   deserializeRun,
   setSquadActiveCards,
 } from '../src/engine/runManager';
-import { ENCOUNTER_CATALOG } from '../src/data/catalogs';
+import { ENCOUNTER_CATALOG, CARD_CATALOG } from '../src/data/catalogs';
 
 function enterPlayerTurnWithDefaults(
   state: BattleState,
@@ -392,6 +392,101 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     const mayaRound2 = round2.playerSlots.find((s) => s.kidId === 'maya')!;
     expect(mayaRound2.shieldTokens).toBe(0);
     expect(mayaRound2.baseDef).toBe(9);
+  });
+
+  it('keeps cards strictly attack-only or shield-only and grants shields to targeted teammates', () => {
+    for (const card of CARD_CATALOG) {
+      if ((card.shield ?? 0) > 0) {
+        expect(card.baseAtk).toBe(0);
+      } else {
+        expect(card.baseAtk).toBeGreaterThan(0);
+      }
+    }
+
+    const run = createInitialRun();
+    let battle = enterPlayerTurnWithDefaults(run.activeBattle!, {
+      leo: 'rally_shout',
+      maya: 'lunch_tray_guard',
+      sam: 'distraction_glare',
+    });
+
+    // Maya holding shield card has 0 ATK
+    expect(battle.playerSlots[1].currentAtk).toBe(0);
+
+    // Leo uses Rally Shout (+2 ATK for next attacking ally)
+    battle = executePlayerAction(battle, 'leo', 0);
+    expect(battle.pendingPlayerAtkBuff).toBe(2);
+
+    // Maya shields teammate Leo (index 0) for +3 -> Leo gets shield, Rally buff stays intact
+    battle = executePlayerAction(battle, 'maya', 0);
+    expect(battle.playerSlots[0].shieldTokens).toBe(3);
+    expect(battle.playerSlots[1].shieldTokens).toBe(0);
+    expect(battle.playerSlots[1].hasActed).toBe(true);
+    expect(battle.pendingPlayerAtkBuff).toBe(2);
+
+    // Undo reverts Leo's shield and restores Maya's ready state
+    const undone = undoLastPlayerAction(battle);
+    expect(undone.playerSlots[0].shieldTokens).toBe(0);
+    expect(undone.playerSlots[1].hasActed).toBe(false);
+
+    // Re-apply shield to Leo and ensure Sam consumes the Rally buff when attacking
+    battle = executePlayerAction(undone, 'maya', 0);
+    battle = executePlayerAction(battle, 'sam', 1);
+    expect(battle.pendingPlayerAtkBuff).toBe(0);
+    expect(battle.playerSlots[0].shieldTokens).toBe(3);
+
+    // Enemy 1 (Becky) hits Leo (who has 3 shield) -> shield absorbs damage before damageTokens
+    battle = beginEnemyTurn(battle);
+    battle = executeSingleEnemyAction(battle, 1);
+    expect(battle.playerSlots[0].damageTokens).toBe(0);
+    expect(battle.playerSlots[0].shieldTokens).toBeLessThan(3);
+
+    // Next round clears player shields
+    const round2 = finishEnemyTurn(battle);
+    expect(round2.playerSlots[0].shieldTokens).toBe(0);
+  });
+
+  it('allows enemies to shield only enemy teammates and absorbs player attacks next turn', () => {
+    const run = createInitialRun();
+    const mathBattle = initBattle(run.squad, ENCOUNTER_CATALOG[1]);
+    let battle = enterPlayerTurnWithDefaults(mathBattle, {
+      leo: 'strike_vanguard',
+      maya: 'binder_bash',
+      sam: 'distraction_glare',
+    });
+
+    // Stage 2 Enemy 2 (Chester) has Geometry Barrier (shield: 3)
+    const chesterIntent = getEnemyIntentInfo(battle, 2)!;
+    expect(chesterIntent.intentKind).toBe('SHIELD');
+    expect(chesterIntent.projectedShield).toBe(3);
+    expect(chesterIntent.effectiveTargetIndex).not.toBeNull();
+    const shieldedEnemyIdx = chesterIntent.effectiveTargetIndex!;
+
+    // Run Enemy Turn -> Chester shields targeted enemy teammate
+    battle = executeEnemyTurn(battle);
+    expect(battle.round).toBe(2);
+    expect(battle.enemySlots[shieldedEnemyIdx].shieldTokens).toBe(3);
+
+    // Round 2 PLAYER_TURN: attacking the shielded enemy hits their shield first
+    battle = enterPlayerTurnWithDefaults(battle, {
+      leo: 'strike_vanguard',
+      maya: 'binder_bash',
+      sam: 'distraction_glare',
+    });
+    battle = executePlayerAction(battle, 'leo', shieldedEnemyIdx);
+    // Leo deals 5 ATK (3 base + 2 first-in-line) against 3 shield -> 2 unblocked damage
+    expect(battle.enemySlots[shieldedEnemyIdx].shieldTokens).toBe(0);
+    expect(battle.enemySlots[shieldedEnemyIdx].damageTokens).toBe(2);
+
+    // Unused shields on enemies expire when the next ENEMY_TURN begins
+    battle = {
+      ...battle,
+      enemySlots: battle.enemySlots.map((e, idx) =>
+        idx === 0 ? { ...e, shieldTokens: 4 } : e
+      ),
+    };
+    const nextEnemyTurn = beginEnemyTurn(battle);
+    expect(nextEnemyTurn.enemySlots[0].shieldTokens).toBe(0);
   });
 });
 

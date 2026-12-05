@@ -6,7 +6,7 @@ import {
   getSlotMotionAnimate,
   getSlotMotionTransition,
 } from '../models/combatFeedback';
-import { getCardById, HERO_CATALOG } from '../data/catalogs';
+import { getCardById, HERO_CATALOG, isShieldCard } from '../data/catalogs';
 import { getEnemyIntentInfo, EnemyIntentInfo } from '../engine/battleEngine';
 import { soundFx } from '../engine/audio';
 import { useLongPress } from '../hooks/useLongPress';
@@ -19,6 +19,7 @@ interface EnemySlotCardProps {
   playerSlots: BattleSlot[];
   enemySlots: BattleSlot[];
   isInspected: boolean;
+  isShieldTarget: boolean;
   hasSelectedAttacker: boolean;
   isPlayerTurn: boolean;
   isAnimating: boolean;
@@ -34,6 +35,7 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
   playerSlots,
   enemySlots,
   isInspected,
+  isShieldTarget,
   hasSelectedAttacker,
   isPlayerTurn,
   isAnimating,
@@ -42,9 +44,10 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
   onInspectCard,
 }) => {
   const card = getCardById(slot.cardId);
+  const shieldCard = isShieldCard(card);
   const avatarBg = '#8b5cf6';
-  const isBuffed = slot.currentAtk > card.baseAtk;
-  const isDebuffed = slot.currentAtk < card.baseAtk;
+  const isBuffed = !shieldCard && slot.currentAtk > card.baseAtk;
+  const isDebuffed = !shieldCard && slot.currentAtk < card.baseAtk;
 
   const isLunging =
     animationState.lungingActor?.side === 'ENEMY' &&
@@ -56,15 +59,19 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
     (c) => c.side === 'ENEMY' && c.index === index
   );
 
+  const isShieldIntent = intentInfo?.intentKind === 'SHIELD';
   const targetSlot =
     intentInfo?.effectiveTargetIndex !== null &&
     intentInfo?.effectiveTargetIndex !== undefined
-      ? playerSlots[intentInfo.effectiveTargetIndex]
+      ? isShieldIntent
+        ? enemySlots[intentInfo.effectiveTargetIndex]
+        : playerSlots[intentInfo.effectiveTargetIndex]
       : null;
-  const targetHero = targetSlot
-    ? HERO_CATALOG.find((h) => h.id === targetSlot.kidId)
-    : null;
-  const targetColor = targetHero?.color || '#fda4af';
+  const targetHero =
+    !isShieldIntent && targetSlot
+      ? HERO_CATALOG.find((h) => h.id === targetSlot.kidId)
+      : null;
+  const targetColor = isShieldIntent ? '#22d3ee' : targetHero?.color || '#fda4af';
 
   const buffTargetName =
     intentInfo?.buffTargetIndex !== null &&
@@ -89,6 +96,19 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
     },
   });
 
+  const inspectedBorderStyle =
+    isInspected && !slot.isKnockedOut && targetSlot
+      ? {
+          borderColor: targetColor,
+          boxShadow: `0 0 0 1px ${targetColor}, 0 4px 14px ${targetColor}4d`,
+        }
+      : isShieldTarget && !slot.isKnockedOut
+      ? {
+          borderColor: '#22d3ee',
+          boxShadow: '0 0 0 1px #22d3ee, 0 4px 14px rgba(34, 211, 238, 0.35)',
+        }
+      : undefined;
+
   return (
     <motion.div
       id={`enemy-slot-${index}`}
@@ -97,14 +117,7 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
       } ${
         hasSelectedAttacker && !slot.isKnockedOut ? 'attackable-enemy' : ''
       } ${slot.hasTaunt ? 'has-taunt' : ''} ${isLunging ? 'lunging-card' : ''}`}
-      style={
-        isInspected && !slot.isKnockedOut && targetSlot
-          ? {
-              borderColor: targetColor,
-              boxShadow: `0 0 0 1px ${targetColor}, 0 4px 14px ${targetColor}4d`,
-            }
-          : undefined
-      }
+      style={inspectedBorderStyle}
       animate={getSlotMotionAnimate(isLunging, isHit, false)}
       transition={getSlotMotionTransition(isHit)}
       {...longPressHandlers}
@@ -136,14 +149,24 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
       </div>
 
       <div className="slot-stats-row">
-        <div
-          className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${
-            isDebuffed ? 'is-debuffed' : ''
-          }`}
-        >
-          <span>⚔️</span>
-          <span>{slot.currentAtk}</span>
-        </div>
+        {shieldCard ? (
+          <div
+            className="stat-shield"
+            title={`Grants +${card.shield} Round Shield to enemy teammate`}
+          >
+            <span>🔰</span>
+            <span>+{card.shield}</span>
+          </div>
+        ) : (
+          <div
+            className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${
+              isDebuffed ? 'is-debuffed' : ''
+            }`}
+          >
+            <span>⚔️</span>
+            <span>{slot.currentAtk}</span>
+          </div>
+        )}
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {slot.shieldTokens > 0 && !slot.isKnockedOut && (
@@ -179,9 +202,18 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
             <div className="intent-summary-box">
               <div className="intent-top-row">
                 <span className="intent-target-line" style={{ color: targetColor }}>
-                  🎯 {targetSlot ? targetSlot.name : 'None'} •{' '}
-                  {intentInfo.projectedDamage} DMG
-                  {intentInfo.isRedirectedByTaunt ? ' (Taunt)' : ''}
+                  {isShieldIntent ? (
+                    <>
+                      🔰 {targetSlot ? targetSlot.name : 'None'} • +
+                      {intentInfo.projectedShield}
+                    </>
+                  ) : (
+                    <>
+                      🎯 {targetSlot ? targetSlot.name : 'None'} •{' '}
+                      {intentInfo.projectedDamage} DMG
+                      {intentInfo.isRedirectedByTaunt ? ' (Taunt)' : ''}
+                    </>
+                  )}
                 </span>
                 {hasSelectedAttacker && (
                   <span className="status-pill attack-prompt">⚔️</span>
@@ -205,7 +237,9 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
 interface EnemySquadColumnProps {
   battle: BattleState;
   selectedPlayerKidId: string | null;
+  isSelectedShieldCard: boolean;
   inspectedEnemyIndex: number | null;
+  inspectedShieldTargetIndex: number | null;
   isPlayerTurn: boolean;
   isAnimating: boolean;
   animationState: CombatAnimationState;
@@ -216,14 +250,20 @@ interface EnemySquadColumnProps {
 export const EnemySquadColumn: React.FC<EnemySquadColumnProps> = ({
   battle,
   selectedPlayerKidId,
+  isSelectedShieldCard,
   inspectedEnemyIndex,
+  inspectedShieldTargetIndex,
   isPlayerTurn,
   isAnimating,
   animationState,
   onEnemyClick,
   onInspectCard,
 }) => {
-  const hasSelectedAttacker = isPlayerTurn && !isAnimating && selectedPlayerKidId !== null;
+  const hasSelectedAttacker =
+    isPlayerTurn &&
+    !isAnimating &&
+    selectedPlayerKidId !== null &&
+    !isSelectedShieldCard;
 
   return (
     <div className="squad-column enemy-squad">
@@ -237,6 +277,7 @@ export const EnemySquadColumn: React.FC<EnemySquadColumnProps> = ({
             playerSlots={battle.playerSlots}
             enemySlots={battle.enemySlots}
             isInspected={inspectedEnemyIndex === idx}
+            isShieldTarget={inspectedShieldTargetIndex === idx}
             hasSelectedAttacker={hasSelectedAttacker}
             isPlayerTurn={isPlayerTurn}
             isAnimating={isAnimating}

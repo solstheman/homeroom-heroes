@@ -1,5 +1,6 @@
 import React from 'react';
 import { CardDefinition } from '../models/types';
+import { isShieldCard } from '../data/catalogs';
 import { getAbilityTagInfo } from '../models/cardUi';
 import { useLongPress } from '../hooks/useLongPress';
 import { soundFx } from '../engine/audio';
@@ -36,6 +37,7 @@ export const GameCard: React.FC<GameCardProps> = ({
   onInspect,
 }) => {
   const abilityTag = getAbilityTagInfo(card);
+  const shieldCard = isShieldCard(card);
 
   const longPressHandlers = useLongPress({
     onLongPress: () => {
@@ -68,6 +70,8 @@ export const GameCard: React.FC<GameCardProps> = ({
       title={
         card.ability
           ? `${card.name}: ${card.ability.description}`
+          : shieldCard
+          ? `${card.name}: Grants +${card.shield} Shield to a teammate for the round`
           : card.name
       }
     >
@@ -84,9 +88,10 @@ export const GameCard: React.FC<GameCardProps> = ({
         </div>
 
         <div className="game-card-stats-row">
-          <span className="stat-atk">⚔️ {card.baseAtk}</span>
-          {card.shield !== undefined && card.shield > 0 && (
+          {shieldCard ? (
             <span className="stat-shield">🔰 +{card.shield}</span>
+          ) : (
+            <span className="stat-atk">⚔️ {card.baseAtk}</span>
           )}
         </div>
       </div>

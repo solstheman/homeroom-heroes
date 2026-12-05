@@ -455,5 +455,46 @@
       "description": "Stinger: Deals +2 damage if target already has damage tokens."
     },
     "flavorText": "Folded twice around thumb and index finger."
+  },
+  {
+    "id": "lunch_tray_guard",
+    "name": "Cafeteria Tray",
+    "baseAtk": 0,
+    "shield": 3,
+    "ability": null,
+    "flavorText": "Stainless steel defense against spitballs and hallway tackles."
+  },
+  {
+    "id": "hoodie_padding",
+    "name": "Padded Hoodie",
+    "baseAtk": 0,
+    "shield": 3,
+    "ability": null,
+    "flavorText": "Layered over three t-shirts for maximum playground cushion."
+  },
+  {
+    "id": "gym_mat_barricade",
+    "name": "Gym Mat Wall",
+    "baseAtk": 0,
+    "shield": 4,
+    "ability": null,
+    "flavorText": "Thick blue vinyl dragged straight across the dodgeball court."
+  },
+  {
+    "id": "bubble_wrap_armor",
+    "name": "Bubble Wrap Vest",
+    "baseAtk": 0,
+    "shield": 5,
+    "ability": null,
+    "flavorText": "Pop-proof shipping armor taped over a windbreaker."
+  },
+  {
+    "id": "protractor_ward",
+    "name": "Geometry Barrier",
+    "baseAtk": 0,
+    "shield": 3,
+    "ability": null,
+    "flavorText": "Calculated 45-degree deflection shield.",
+    "isBossOnly": true
   }
 ]

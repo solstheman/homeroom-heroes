@@ -339,6 +339,18 @@ body {
   box-shadow: 0 0 12px rgba(251, 146, 60, 0.35);
 }
 
+.slot-card.shieldable-ally {
+  border-color: #22d3ee;
+  border-style: dashed;
+  box-shadow: 0 0 12px rgba(34, 211, 238, 0.3);
+}
+
+.slot-card.shieldable-ally:hover {
+  background: rgba(34, 211, 238, 0.12);
+  border-style: solid;
+  box-shadow: 0 0 16px rgba(34, 211, 238, 0.45);
+}
+
 .slot-card.acted-card {
   opacity: 0.65;
 }
@@ -417,6 +429,13 @@ body {
   color: #fff;
   border: 1.5px solid #a7f3d0;
   font-size: 0.78rem;
+}
+
+.floating-callout.tone-shield {
+  background: rgba(8, 145, 178, 0.96);
+  color: #ecfeff;
+  border: 1.5px solid #67e8f9;
+  font-size: 0.8rem;
 }
 
 .floating-callout.tone-taunt {
@@ -611,6 +630,23 @@ body {
 .status-pill.selected {
   color: #000;
   background: var(--gold-accent);
+}
+
+.status-pill.shield-prompt {
+  color: #083344;
+  background: #22d3ee;
+}
+
+.status-pill.self-shield-btn {
+  color: #ecfeff;
+  background: rgba(34, 211, 238, 0.2);
+  border: 1px solid #22d3ee;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.status-pill.self-shield-btn:hover {
+  background: rgba(34, 211, 238, 0.36);
 }
 
 .status-pill.acted {
@@ -2062,6 +2098,12 @@ body {
   background: rgba(168, 85, 247, 0.2);
   border-color: rgba(168, 85, 247, 0.55);
   color: #d8b4fe;
+}
+
+.game-card-ability-tag.tone-shield {
+  background: rgba(34, 211, 238, 0.18);
+  border-color: rgba(34, 211, 238, 0.55);
+  color: #67e8f9;
 }
 
 .card-pick-footer {

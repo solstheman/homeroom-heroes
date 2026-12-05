@@ -6,15 +6,17 @@ import {
   SquadMember,
   EncounterDefinition,
 } from '../models/types';
-import { getCardById, getKidById } from '../data/catalogs';
+import { getCardById, getKidById, isShieldCard } from '../data/catalogs';
 
 export interface EnemyIntentInfo {
   enemyIndex: number;
   order: 1 | 2 | 3 | null;
+  intentKind: 'ATTACK' | 'SHIELD';
   rawTargetIndex: number | null;
   effectiveTargetIndex: number | null;
   isRedirectedByTaunt: boolean;
   projectedDamage: number;
+  projectedShield: number;
   buffTargetIndex: number | null;
   buffAmount: number;
 }
@@ -30,6 +32,10 @@ function computeEffectiveAtk(
   if (slot.isKnockedOut) return slot.baseAtk;
 
   const card = getCardById(slot.cardId);
+  if (isShieldCard(card) || card.baseAtk <= 0) {
+    return 0;
+  }
+
   const knockedOutCount = sideSlots.filter((s) => s.isKnockedOut).length;
   let atk = card.baseAtk + slot.roundAtkModifier;
 
@@ -188,7 +194,7 @@ export function initBattle(
       baseAtk: card.baseAtk,
       currentAtk: card.baseAtk,
       baseDef: enemy.baseDef,
-      shieldTokens: card.shield ?? 0,
+      shieldTokens: 0,
       damageTokens: 0,
       isKnockedOut: false,
       order: null,
@@ -248,9 +254,25 @@ export function generateEnemyPlan(state: BattleState): BattleState {
 
     const enemyLivingRank = livingEnemyIndices.indexOf(idx);
     const order = availableOrders[enemyLivingRank];
+    const enemyCard = getCardById(slot.cardId);
 
     let targetIndex: number;
-    if (tauntPlayerIdx !== -1) {
+    if (isShieldCard(enemyCard)) {
+      let bestAlly = livingEnemyIndices[0];
+      let bestScore = -Infinity;
+      for (const eIdx of livingEnemyIndices) {
+        const ally = state.enemySlots[eIdx];
+        const damageRatio = ally.damageTokens / ally.baseDef;
+        const tauntBonus = ally.hasTaunt ? 0.35 : 0;
+        const teammateBonus = eIdx !== idx ? 0.05 : 0;
+        const score = damageRatio + tauntBonus + teammateBonus;
+        if (score > bestScore) {
+          bestScore = score;
+          bestAlly = eIdx;
+        }
+      }
+      targetIndex = bestAlly;
+    } else if (tauntPlayerIdx !== -1) {
       targetIndex = tauntPlayerIdx;
     } else {
       let bestTarget = livingPlayerIndices[0];
@@ -330,7 +352,7 @@ export function startRound(
       hasActed: false,
       roundAtkModifier: 0,
       hitsTakenThisRound: 0,
-      shieldTokens: s.isKnockedOut ? 0 : (getCardById(s.cardId).shield ?? 0),
+      shieldTokens: s.isKnockedOut ? 0 : s.shieldTokens,
       drawnCardIds: [],
       pickedCardId: null,
     }))
@@ -437,13 +459,12 @@ export function confirmRoundCardSelections(state: BattleState): BattleState {
           ? slot.drawPile.filter((_, idx) => idx !== pickedIdx)
           : [...slot.drawPile];
       const nextDiscardPile = [...slot.discardPile, slot.pickedCardId];
-      const grantedShield = card.shield ?? 0;
 
       return {
         ...slot,
         cardId: card.id,
         baseAtk: card.baseAtk,
-        shieldTokens: grantedShield,
+        shieldTokens: 0,
         hasTaunt,
         drawPile: nextDrawPile,
         discardPile: nextDiscardPile,
@@ -495,17 +516,79 @@ export function executePlayerAction(
     throw new Error(`Player kid '${kidId}' has already acted this round.`);
   }
 
-  const target = state.enemySlots[targetIndex];
-  if (!target || target.isKnockedOut) {
-    throw new Error(`Target index '${targetIndex}' is invalid or knocked out.`);
-  }
-
+  const attackerCard = getCardById(attacker.cardId);
   const snapshot = createSnapshot(state);
   const nextHistory = [...state.roundHistory, snapshot];
 
   const assignedOrder = Math.min(3, state.playerActionsTaken + 1) as 1 | 2 | 3;
   const events: BattleEvent[] = [...(state.events || [])];
   const combatLog = [...state.combatLog];
+
+  if (isShieldCard(attackerCard)) {
+    const allyTarget = state.playerSlots[targetIndex];
+    if (!allyTarget || allyTarget.isKnockedOut) {
+      throw new Error(
+        `Shield target index '${targetIndex}' is invalid or knocked out.`
+      );
+    }
+
+    const shieldAmount = attackerCard.shield ?? 0;
+    const nextPlayerSlots = state.playerSlots.map((s, idx) => {
+      if (idx === attackerIdx && idx === targetIndex) {
+        return {
+          ...s,
+          order: assignedOrder,
+          targetIndex,
+          hasActed: true,
+          shieldTokens: s.shieldTokens + shieldAmount,
+        };
+      }
+      if (idx === attackerIdx) {
+        return {
+          ...s,
+          order: assignedOrder,
+          targetIndex,
+          hasActed: true,
+        };
+      }
+      if (idx === targetIndex) {
+        return {
+          ...s,
+          shieldTokens: s.shieldTokens + shieldAmount,
+        };
+      }
+      return { ...s };
+    });
+
+    const updatedTarget = nextPlayerSlots[targetIndex];
+    events.push({
+      type: 'SHIELD',
+      actorSide: 'PLAYER',
+      actorIndex: attackerIdx,
+      targetSide: 'PLAYER',
+      targetIndex,
+      amount: shieldAmount,
+      description: `${attacker.name} shielded ${updatedTarget.name} for +${shieldAmount} (${updatedTarget.shieldTokens} total round shield).`,
+    });
+    combatLog.push(
+      `Action #${assignedOrder}: ${attacker.name} shields ${updatedTarget.name} for +${shieldAmount} 🔰 [${updatedTarget.shieldTokens} round shield].`
+    );
+
+    return {
+      ...state,
+      playerSlots: refreshSideAtks(nextPlayerSlots),
+      enemySlots: state.enemySlots.map((s) => ({ ...s })),
+      playerActionsTaken: state.playerActionsTaken + 1,
+      roundHistory: nextHistory,
+      events,
+      combatLog,
+    };
+  }
+
+  const target = state.enemySlots[targetIndex];
+  if (!target || target.isKnockedOut) {
+    throw new Error(`Target index '${targetIndex}' is invalid or knocked out.`);
+  }
 
   let workingPlayerSlots = state.playerSlots.map((s) => ({ ...s }));
   let pendingPlayerAtkBuff = state.pendingPlayerAtkBuff;
@@ -568,7 +651,8 @@ export function undoLastPlayerAction(state: BattleState): BattleState {
 }
 
 /**
- * Transitions battle from PLAYER_TURN into ENEMY_TURN, clearing roundHistory.
+ * Transitions battle from PLAYER_TURN into ENEMY_TURN, clearing roundHistory
+ * and expiring any enemy round shields from the previous turn.
  */
 export function beginEnemyTurn(state: BattleState): BattleState {
   if (state.phase !== 'PLAYER_TURN' || state.winner !== null) {
@@ -578,6 +662,10 @@ export function beginEnemyTurn(state: BattleState): BattleState {
   return {
     ...state,
     phase: 'ENEMY_TURN',
+    enemySlots: state.enemySlots.map((s) => ({
+      ...s,
+      shieldTokens: 0,
+    })),
     roundHistory: [],
     events: [
       ...(state.events || []),
@@ -605,10 +693,49 @@ export function executeSingleEnemyAction(
     return state;
   }
 
+  const enemyCard = getCardById(enemy.cardId);
   let nextEnemySlots = state.enemySlots.map((s) => ({ ...s }));
-  let pendingEnemyAtkBuff = state.pendingEnemyAtkBuff;
-
   nextEnemySlots[enemyIndex].hasActed = true;
+
+  if (isShieldCard(enemyCard)) {
+    let targetIdx = enemy.targetIndex;
+    if (targetIdx === null || nextEnemySlots[targetIdx]?.isKnockedOut) {
+      targetIdx = nextEnemySlots.findIndex((e) => !e.isKnockedOut);
+    }
+    if (targetIdx === -1) {
+      return state;
+    }
+
+    const shieldAmount = enemyCard.shield ?? 0;
+    nextEnemySlots[targetIdx].shieldTokens += shieldAmount;
+    const shieldedAlly = nextEnemySlots[targetIdx];
+
+    const events = [
+      ...(state.events || []),
+      {
+        type: 'SHIELD' as const,
+        actorSide: 'ENEMY' as const,
+        actorIndex: enemyIndex,
+        targetSide: 'ENEMY' as const,
+        targetIndex: targetIdx,
+        amount: shieldAmount,
+        description: `${enemy.name} shielded ${shieldedAlly.name} for +${shieldAmount} (${shieldedAlly.shieldTokens} total round shield).`,
+      },
+    ];
+    const combatLog = [
+      ...state.combatLog,
+      `Enemy #${enemyIndex + 1}: ${enemy.name} shields ${shieldedAlly.name} for +${shieldAmount} 🔰 [${shieldedAlly.shieldTokens} round shield].`,
+    ];
+
+    return {
+      ...state,
+      enemySlots: refreshSideAtks(nextEnemySlots),
+      events,
+      combatLog,
+    };
+  }
+
+  let pendingEnemyAtkBuff = state.pendingEnemyAtkBuff;
   if (pendingEnemyAtkBuff > 0) {
     nextEnemySlots[enemyIndex].roundAtkModifier += pendingEnemyAtkBuff;
     pendingEnemyAtkBuff = 0;
@@ -681,6 +808,31 @@ export function getEnemyIntentInfo(
   if (!enemy || enemy.isKnockedOut) return null;
 
   const enemyCard = getCardById(enemy.cardId);
+
+  if (isShieldCard(enemyCard)) {
+    let effectiveTargetIndex = enemy.targetIndex;
+    if (
+      effectiveTargetIndex === null ||
+      state.enemySlots[effectiveTargetIndex]?.isKnockedOut
+    ) {
+      const firstLiving = state.enemySlots.findIndex((e) => !e.isKnockedOut);
+      effectiveTargetIndex = firstLiving !== -1 ? firstLiving : null;
+    }
+
+    return {
+      enemyIndex,
+      order: enemy.order,
+      intentKind: 'SHIELD',
+      rawTargetIndex: enemy.targetIndex,
+      effectiveTargetIndex,
+      isRedirectedByTaunt: false,
+      projectedDamage: 0,
+      projectedShield: enemyCard.shield ?? 0,
+      buffTargetIndex: null,
+      buffAmount: 0,
+    };
+  }
+
   const hasPierceTaunt =
     enemyCard.ability?.trigger === 'ON_ATTACK' &&
     enemyCard.ability.effectType === 'PIERCE_TAUNT';
@@ -732,10 +884,12 @@ export function getEnemyIntentInfo(
   return {
     enemyIndex,
     order: enemy.order,
+    intentKind: 'ATTACK',
     rawTargetIndex: enemy.targetIndex,
     effectiveTargetIndex,
     isRedirectedByTaunt,
     projectedDamage,
+    projectedShield: 0,
     buffTargetIndex,
     buffAmount,
   };

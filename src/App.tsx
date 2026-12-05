@@ -23,7 +23,7 @@ import {
   executeSingleEnemyAction,
   finishEnemyTurn,
 } from './engine/battleEngine';
-import { ENCOUNTER_CATALOG } from './data/catalogs';
+import { ENCOUNTER_CATALOG, getCardById, isShieldCard } from './data/catalogs';
 import { soundFx } from './engine/audio';
 import { TopHUD } from './components/TopHUD';
 import { Arena } from './components/Arena';
@@ -214,6 +214,20 @@ export default function App() {
             });
           }
         } else if (
+          ev.type === 'SHIELD' &&
+          ev.targetSide &&
+          ev.targetIndex !== undefined &&
+          ev.amount !== undefined
+        ) {
+          hasPositiveBuff = true;
+          spawnedCallouts.push({
+            id: nextId,
+            side: ev.targetSide,
+            index: ev.targetIndex,
+            text: `+${ev.amount} 🔰`,
+            tone: 'shield',
+          });
+        } else if (
           ev.type === 'PASSIVE_TRIGGER' &&
           ev.targetSide &&
           ev.targetIndex !== undefined &&
@@ -307,6 +321,36 @@ export default function App() {
     setSelectedKidId((prev) => (prev === kidId ? null : kidId));
   };
 
+  const handleShieldAlly = async (targetPlayerIndex: number) => {
+    if (!battle || isAnimating || battle.phase !== 'PLAYER_TURN' || battle.winner) return;
+    if (selectedKidId === null) return;
+
+    const actingSlot = battle.playerSlots.find((s) => s.kidId === selectedKidId);
+    const targetAlly = battle.playerSlots[targetPlayerIndex];
+    if (!actingSlot || !targetAlly || targetAlly.isKnockedOut) return;
+    if (!isShieldCard(getCardById(actingSlot.cardId))) return;
+
+    const capturedKidId = selectedKidId;
+    const version = runVersionRef.current;
+
+    setIsAnimating(true);
+    setSelectedKidId(null);
+    setInspectedEnemyIndex(null);
+
+    const prevCount = battle.events?.length ?? 0;
+    const nextBattle = executePlayerAction(battle, capturedKidId, targetPlayerIndex);
+    setRun((prev) => ({
+      ...prev,
+      activeBattle: nextBattle,
+    }));
+    triggerEventsFeedback(prevCount, nextBattle);
+
+    await waitMs(280);
+    if (runVersionRef.current !== version) return;
+
+    setIsAnimating(false);
+  };
+
   const handleEnemyClick = async (enemyIndex: number) => {
     if (!battle || isAnimating || battle.phase !== 'PLAYER_TURN' || battle.winner) return;
     const targetEnemy = battle.enemySlots[enemyIndex];
@@ -317,6 +361,14 @@ export default function App() {
         (s) => s.kidId === selectedKidId
       );
       if (attackerIdx === -1) return;
+
+      const selectedSlot = battle.playerSlots[attackerIdx];
+      if (isShieldCard(getCardById(selectedSlot.cardId))) {
+        soundFx.playTap();
+        setSelectedKidId(null);
+        setInspectedEnemyIndex(enemyIndex);
+        return;
+      }
 
       const capturedKidId = selectedKidId;
       const version = runVersionRef.current;
@@ -373,17 +425,21 @@ export default function App() {
       const enemy = workingBattle.enemySlots[idx];
       if (enemy.isKnockedOut || enemy.hasActed) continue;
 
-      await waitMs(140);
-      if (runVersionRef.current !== version) return;
-
-      setAnimationState((prev) => ({
-        ...prev,
-        lungingActor: { side: 'ENEMY', index: idx },
-      }));
-      soundFx.playAttack();
+      const enemyIsShield = isShieldCard(getCardById(enemy.cardId));
 
       await waitMs(140);
       if (runVersionRef.current !== version) return;
+
+      if (!enemyIsShield) {
+        setAnimationState((prev) => ({
+          ...prev,
+          lungingActor: { side: 'ENEMY', index: idx },
+        }));
+        soundFx.playAttack();
+
+        await waitMs(140);
+        if (runVersionRef.current !== version) return;
+      }
 
       const prevCount = workingBattle.events?.length ?? 0;
       workingBattle = executeSingleEnemyAction(workingBattle, idx);
@@ -548,6 +604,7 @@ export default function App() {
         isAnimating={isAnimating}
         animationState={animationState}
         onSelectPlayerKid={handleSelectPlayerKid}
+        onShieldAlly={handleShieldAlly}
         onEnemyClick={handleEnemyClick}
         onInspectCard={handleInspectCard}
         onEndTurn={handleEndTurn}

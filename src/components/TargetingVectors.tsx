@@ -26,6 +26,15 @@ interface BuffVector {
   amount: number;
 }
 
+interface ShieldVector {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  amount: number;
+  isSelf: boolean;
+}
+
 export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
   battle,
   inspectedEnemyIndex,
@@ -33,6 +42,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
 }) => {
   const [attackVector, setAttackVector] = useState<AttackVector | null>(null);
   const [buffVector, setBuffVector] = useState<BuffVector | null>(null);
+  const [shieldVector, setShieldVector] = useState<ShieldVector | null>(null);
   const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
@@ -40,6 +50,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
       if (!arenaContainerRef.current || inspectedEnemyIndex === null) {
         setAttackVector(null);
         setBuffVector(null);
+        setShieldVector(null);
         return;
       }
 
@@ -47,6 +58,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
       if (!intent) {
         setAttackVector(null);
         setBuffVector(null);
+        setShieldVector(null);
         return;
       }
 
@@ -57,35 +69,58 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
       if (!enemyElem) {
         setAttackVector(null);
         setBuffVector(null);
+        setShieldVector(null);
         return;
       }
       const eRect = enemyElem.getBoundingClientRect();
 
-      if (intent.effectiveTargetIndex !== null) {
-        const playerElem = document.getElementById(
-          `player-slot-${intent.effectiveTargetIndex}`
+      if (intent.intentKind === 'SHIELD' && intent.effectiveTargetIndex !== null) {
+        setAttackVector(null);
+        const allyElem = document.getElementById(
+          `enemy-slot-${intent.effectiveTargetIndex}`
         );
-        const targetSlot = battle.playerSlots[intent.effectiveTargetIndex];
-        const targetHero = targetSlot
-          ? HERO_CATALOG.find((h) => h.id === targetSlot.kidId)
-          : null;
-        const targetColor = targetHero?.color || '#f43f5e';
-
-        if (playerElem) {
-          const pRect = playerElem.getBoundingClientRect();
-          setAttackVector({
+        if (allyElem) {
+          const aRect = allyElem.getBoundingClientRect();
+          const isSelf = intent.effectiveTargetIndex === inspectedEnemyIndex;
+          setShieldVector({
             x1: eRect.left - containerRect.left,
-            y1: eRect.top + eRect.height / 2 - containerRect.top,
-            x2: pRect.right - containerRect.left,
-            y2: pRect.top + pRect.height / 2 - containerRect.top,
-            damage: intent.projectedDamage,
-            color: targetColor,
+            y1: eRect.top + eRect.height * (isSelf ? 0.35 : 0.6) - containerRect.top,
+            x2: aRect.left - containerRect.left,
+            y2: aRect.top + aRect.height * (isSelf ? 0.72 : 0.4) - containerRect.top,
+            amount: intent.projectedShield,
+            isSelf,
           });
+        } else {
+          setShieldVector(null);
+        }
+      } else {
+        setShieldVector(null);
+        if (intent.effectiveTargetIndex !== null) {
+          const playerElem = document.getElementById(
+            `player-slot-${intent.effectiveTargetIndex}`
+          );
+          const targetSlot = battle.playerSlots[intent.effectiveTargetIndex];
+          const targetHero = targetSlot
+            ? HERO_CATALOG.find((h) => h.id === targetSlot.kidId)
+            : null;
+          const targetColor = targetHero?.color || '#f43f5e';
+
+          if (playerElem) {
+            const pRect = playerElem.getBoundingClientRect();
+            setAttackVector({
+              x1: eRect.left - containerRect.left,
+              y1: eRect.top + eRect.height / 2 - containerRect.top,
+              x2: pRect.right - containerRect.left,
+              y2: pRect.top + pRect.height / 2 - containerRect.top,
+              damage: intent.projectedDamage,
+              color: targetColor,
+            });
+          } else {
+            setAttackVector(null);
+          }
         } else {
           setAttackVector(null);
         }
-      } else {
-        setAttackVector(null);
       }
 
       if (intent.buffTargetIndex !== null && intent.buffAmount > 0) {
@@ -118,7 +153,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
 
   if (
     inspectedEnemyIndex === null ||
-    (!attackVector && !buffVector) ||
+    (!attackVector && !buffVector && !shieldVector) ||
     dimensions.width === 0
   ) {
     return null;
@@ -161,6 +196,16 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
           orient="auto"
         >
           <polygon points="0 0, 7 3.5, 0 7" fill="#10b981" />
+        </marker>
+        <marker
+          id="intent-arrowhead-shield"
+          markerWidth="7"
+          markerHeight="7"
+          refX="6"
+          refY="3.5"
+          orient="auto"
+        >
+          <polygon points="0 0, 7 3.5, 0 7" fill="#22d3ee" />
         </marker>
       </defs>
 
@@ -213,6 +258,56 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
               fontFamily="var(--font-mono)"
             >
               ⚔️{attackVector.damage}
+            </text>
+          </g>
+        );
+      })()}
+
+      {shieldVector && (() => {
+        const arcOffset = shieldVector.isSelf ? -34 : -26;
+        const ctrlX = Math.min(shieldVector.x1, shieldVector.x2) + arcOffset;
+        const midY = (shieldVector.y1 + shieldVector.y2) / 2;
+        const pathData = `M ${shieldVector.x1} ${shieldVector.y1} Q ${ctrlX} ${midY}, ${shieldVector.x2} ${shieldVector.y2}`;
+        const badgeX = ctrlX + 4;
+
+        return (
+          <g>
+            <path
+              d={pathData}
+              fill="none"
+              stroke="#22d3ee"
+              strokeWidth="4"
+              strokeOpacity="0.22"
+            />
+            <path
+              d={pathData}
+              fill="none"
+              stroke="#22d3ee"
+              strokeWidth="2.5"
+              strokeDasharray="5 3"
+              className="targeting-line"
+              markerEnd="url(#intent-arrowhead-shield)"
+            />
+            <rect
+              x={badgeX - 18}
+              y={midY - 10}
+              width="36"
+              height="20"
+              rx="10"
+              fill="#0f172a"
+              stroke="#22d3ee"
+              strokeWidth="1.5"
+            />
+            <text
+              x={badgeX}
+              y={midY + 3.5}
+              textAnchor="middle"
+              fill="#a5f3fc"
+              fontSize="9"
+              fontWeight="800"
+              fontFamily="var(--font-mono)"
+            >
+              🔰+{shieldVector.amount}
             </text>
           </g>
         );

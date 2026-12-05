@@ -94,7 +94,8 @@ export interface BattleEvent {
   | 'KNOCKOUT'
   | 'PASSIVE_TRIGGER'
   | 'TAUNT_INTERCEPT'
-  | 'BUFF';
+  | 'BUFF'
+  | 'SHIELD';
   actorSide?: 'PLAYER' | 'ENEMY';
   actorIndex?: number;
   targetSide?: 'PLAYER' | 'ENEMY';

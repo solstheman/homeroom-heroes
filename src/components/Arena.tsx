@@ -2,6 +2,7 @@ import React, { useRef } from 'react';
 import { motion } from 'framer-motion';
 import { BattleState, BattleSlot } from '../models/types';
 import { CombatAnimationState } from '../models/combatFeedback';
+import { getCardById, isShieldCard } from '../data/catalogs';
 import { getEnemyIntentInfo } from '../engine/battleEngine';
 import { PlayerSquadColumn } from './PlayerSquadColumn';
 import { EnemySquadColumn } from './EnemySquadColumn';
@@ -14,6 +15,7 @@ interface ArenaProps {
   isAnimating: boolean;
   animationState: CombatAnimationState;
   onSelectPlayerKid: (kidId: string) => void;
+  onShieldAlly: (targetPlayerIndex: number) => void;
   onEnemyClick: (enemyIndex: number) => void;
   onInspectCard: (slot: BattleSlot) => void;
   onEndTurn: () => void;
@@ -27,6 +29,7 @@ export const Arena: React.FC<ArenaProps> = ({
   isAnimating,
   animationState,
   onSelectPlayerKid,
+  onShieldAlly,
   onEnemyClick,
   onInspectCard,
   onEndTurn,
@@ -35,9 +38,25 @@ export const Arena: React.FC<ArenaProps> = ({
   const arenaRef = useRef<HTMLDivElement | null>(null);
   const isPlayerTurn = battle.phase === 'PLAYER_TURN' && !battle.winner;
 
+  const selectedSlot = selectedPlayerKidId
+    ? battle.playerSlots.find((s) => s.kidId === selectedPlayerKidId)
+    : undefined;
+  const isSelectedShieldCard = Boolean(
+    selectedSlot && isShieldCard(getCardById(selectedSlot.cardId))
+  );
+
   const inspectedIntent =
     isPlayerTurn && !isAnimating && inspectedEnemyIndex !== null
       ? getEnemyIntentInfo(battle, inspectedEnemyIndex)
+      : null;
+
+  const inspectedAttackTargetIndex =
+    inspectedIntent?.intentKind === 'ATTACK'
+      ? inspectedIntent.effectiveTargetIndex
+      : null;
+  const inspectedShieldTargetIndex =
+    inspectedIntent?.intentKind === 'SHIELD'
+      ? inspectedIntent.effectiveTargetIndex
       : null;
 
   return (
@@ -67,11 +86,13 @@ export const Arena: React.FC<ArenaProps> = ({
       <PlayerSquadColumn
         playerSlots={battle.playerSlots}
         selectedKidId={selectedPlayerKidId}
-        inspectedEnemyTargetIndex={inspectedIntent?.effectiveTargetIndex ?? null}
+        isSelectedShieldCard={isSelectedShieldCard}
+        inspectedEnemyTargetIndex={inspectedAttackTargetIndex}
         isPlayerTurn={isPlayerTurn}
         isAnimating={isAnimating}
         animationState={animationState}
         onSelectKid={onSelectPlayerKid}
+        onShieldAlly={onShieldAlly}
         onInspectCard={onInspectCard}
         onClearSelections={onClearSelections}
         onEndTurn={onEndTurn}
@@ -84,7 +105,9 @@ export const Arena: React.FC<ArenaProps> = ({
       <EnemySquadColumn
         battle={battle}
         selectedPlayerKidId={selectedPlayerKidId}
+        isSelectedShieldCard={isSelectedShieldCard}
         inspectedEnemyIndex={inspectedEnemyIndex}
+        inspectedShieldTargetIndex={inspectedShieldTargetIndex}
         isPlayerTurn={isPlayerTurn}
         isAnimating={isAnimating}
         animationState={animationState}
