@@ -2384,7 +2384,7 @@ body {
 }
 
 /* ==========================================================================
-   UNIT INSPECTOR — EMBEDDED ACTIVE CARD PREVIEW
+   UNIT INSPECTOR — EMBEDDED ACTIVE CARD DETAILS
    ========================================================================== */
 .inspector-equipped-card-section {
   display: flex;
@@ -2401,14 +2401,6 @@ body {
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
-}
-
-.inspector-hold-hint {
-  font-size: 0.72rem;
-  font-weight: 600;
-  text-transform: none;
-  letter-spacing: 0.01em;
-  color: var(--gold-accent);
 }
 
 /* ==========================================================================
@@ -2442,6 +2434,46 @@ body {
   box-shadow:
     0 24px 54px rgba(0, 0, 0, 0.75),
     inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.card-details-card.is-inline {
+  border-radius: 14px;
+  border-width: 1.5px;
+  padding: 15px 14px 13px 14px;
+  gap: 10px;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.card-details-card.is-inline .card-details-top-strip {
+  height: 4px;
+}
+
+.card-details-card.is-inline .card-details-title {
+  font-size: 1.18rem;
+}
+
+.card-details-card.is-inline .card-details-stat {
+  font-size: 0.96rem;
+  padding: 3px 8px;
+  border-radius: 8px;
+}
+
+.card-details-card.is-inline .card-details-rules-box {
+  border-radius: 11px;
+  padding: 11px 12px;
+  gap: 7px;
+}
+
+.card-details-card.is-inline .card-details-description {
+  font-size: 0.98rem;
+  line-height: 1.4;
+}
+
+.card-details-card.is-inline .card-details-flavor {
+  padding-top: 8px;
+  font-size: 0.86rem;
 }
 
 .card-details-card.tone-atk {

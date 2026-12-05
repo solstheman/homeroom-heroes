@@ -4,6 +4,82 @@ import { CardDefinition } from '../models/types';
 import { getAbilityTagInfo } from '../models/cardUi';
 import { soundFx } from '../engine/audio';
 
+interface CardDetailsCardProps {
+  card: CardDefinition;
+  inline?: boolean;
+}
+
+export const CardDetailsCard: React.FC<CardDetailsCardProps> = ({
+  card,
+  inline = false,
+}) => {
+  const abilityTag = getAbilityTagInfo(card);
+
+  return (
+    <div
+      className={`card-details-card ${
+        abilityTag ? `tone-${abilityTag.tone}` : 'tone-basic'
+      }${inline ? ' is-inline' : ''}`}
+    >
+      <div className="card-details-top-strip" />
+
+      <div className="card-details-header">
+        {inline ? (
+          <h3 className="card-details-title">{card.name}</h3>
+        ) : (
+          <h2 className="card-details-title">{card.name}</h2>
+        )}
+        <div className="card-details-stats">
+          <span className="card-details-stat atk">⚔️ {card.baseAtk}</span>
+          {card.shield !== undefined && card.shield > 0 && (
+            <span className="card-details-stat shield">
+              🔰 +{card.shield}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {!inline && (
+        <div className="card-details-art-band" aria-hidden="true">
+          <span className="card-details-emblem">
+            {abilityTag?.tone === 'atk'
+              ? '⚡'
+              : abilityTag?.tone === 'hit'
+              ? '🛡️'
+              : abilityTag?.tone === 'order'
+              ? '⏱️'
+              : abilityTag?.tone === 'passive'
+              ? '✨'
+              : '🃏'}
+          </span>
+        </div>
+      )}
+
+      <div className="card-details-rules-box">
+        {abilityTag ? (
+          <span
+            className={`game-card-ability-tag card-details-tag tone-${abilityTag.tone}`}
+          >
+            {abilityTag.label}
+          </span>
+        ) : (
+          <span className="card-details-basic-tag">BASIC ATTACK</span>
+        )}
+
+        <p className="card-details-description">
+          {card.ability
+            ? card.ability.description
+            : `Deals ${card.baseAtk} damage with no extra card ability.`}
+        </p>
+      </div>
+
+      {card.flavorText && (
+        <div className="card-details-flavor">"{card.flavorText}"</div>
+      )}
+    </div>
+  );
+};
+
 interface CardDetailsModalProps {
   card: CardDefinition | null;
   onClose: () => void;
@@ -14,8 +90,6 @@ export const CardDetailsModal: React.FC<CardDetailsModalProps> = ({
   onClose,
 }) => {
   if (!card) return null;
-
-  const abilityTag = getAbilityTagInfo(card);
 
   return (
     <div
@@ -32,61 +106,7 @@ export const CardDetailsModal: React.FC<CardDetailsModalProps> = ({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 340, damping: 24 }}
       >
-        <div
-          className={`card-details-card ${
-            abilityTag ? `tone-${abilityTag.tone}` : 'tone-basic'
-          }`}
-        >
-          <div className="card-details-top-strip" />
-
-          <div className="card-details-header">
-            <h2 className="card-details-title">{card.name}</h2>
-            <div className="card-details-stats">
-              <span className="card-details-stat atk">⚔️ {card.baseAtk}</span>
-              {card.shield !== undefined && card.shield > 0 && (
-                <span className="card-details-stat shield">
-                  🔰 +{card.shield}
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="card-details-art-band" aria-hidden="true">
-            <span className="card-details-emblem">
-              {abilityTag?.tone === 'atk'
-                ? '⚡'
-                : abilityTag?.tone === 'hit'
-                ? '🛡️'
-                : abilityTag?.tone === 'order'
-                ? '⏱️'
-                : abilityTag?.tone === 'passive'
-                ? '✨'
-                : '🃏'}
-            </span>
-          </div>
-
-          <div className="card-details-rules-box">
-            {abilityTag ? (
-              <span
-                className={`game-card-ability-tag card-details-tag tone-${abilityTag.tone}`}
-              >
-                {abilityTag.label}
-              </span>
-            ) : (
-              <span className="card-details-basic-tag">BASIC ATTACK</span>
-            )}
-
-            <p className="card-details-description">
-              {card.ability
-                ? card.ability.description
-                : `Deals ${card.baseAtk} damage with no extra card ability.`}
-            </p>
-          </div>
-
-          {card.flavorText && (
-            <div className="card-details-flavor">"{card.flavorText}"</div>
-          )}
-        </div>
+        <CardDetailsCard card={card} />
 
         <button
           type="button"

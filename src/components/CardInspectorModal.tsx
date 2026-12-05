@@ -1,10 +1,9 @@
-import React, { useState } from 'react';
-import { BattleSlot, BattleState, CardDefinition } from '../models/types';
+import React from 'react';
+import { BattleSlot, BattleState } from '../models/types';
 import { getCardById, HERO_CATALOG } from '../data/catalogs';
 import { getEnemyIntentInfo } from '../engine/battleEngine';
 import { soundFx } from '../engine/audio';
-import { GameCard } from './GameCard';
-import { CardDetailsModal } from './CardDetailsModal';
+import { CardDetailsCard } from './CardDetailsModal';
 
 interface CardInspectorModalProps {
   slot: BattleSlot | null;
@@ -17,10 +16,6 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
   battle,
   onClose,
 }) => {
-  const [inspectedCard, setInspectedCard] = useState<CardDefinition | null>(
-    null
-  );
-
   if (!slot) return null;
 
   const card = getCardById(slot.cardId);
@@ -61,7 +56,6 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
   const intentColor = intentTargetHero?.color || '#fda4af';
 
   return (
-    <>
       <div
         className="modal-overlay"
         onClick={onClose}
@@ -196,12 +190,8 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
             <div className="inspector-equipped-card-section">
               <div className="inspector-equipped-label">
                 <span>Active Card</span>
-                <span className="inspector-hold-hint">Hold card for details</span>
               </div>
-              <GameCard
-                card={card}
-                onInspect={(inspected) => setInspectedCard(inspected)}
-              />
+              <CardDetailsCard card={card} inline />
             </div>
 
             {enemyIntent && !slot.isKnockedOut && (
@@ -241,13 +231,5 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
           </div>
         </div>
       </div>
-
-      {inspectedCard && (
-        <CardDetailsModal
-          card={inspectedCard}
-          onClose={() => setInspectedCard(null)}
-        />
-      )}
-    </>
   );
 };
