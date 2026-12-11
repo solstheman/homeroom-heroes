@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { RunStateJSON } from '../models/types';
 import { ENCOUNTER_CATALOG, HERO_CATALOG } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
+import { KidAvatar } from './KidAvatar';
 
 interface TitleScreenProps {
   run: RunStateJSON;
@@ -108,12 +109,12 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 style={{ '--hero-accent': hero.color } as React.CSSProperties}
                 onClick={() => handleSelectHero(idx)}
               >
-                <div
+                <KidAvatar
+                  kidId={hero.id}
+                  name={hero.name}
+                  color={hero.color}
                   className="kid-avatar title-hero-avatar"
-                  style={{ backgroundColor: hero.color }}
-                >
-                  {hero.name.charAt(0)}
-                </div>
+                />
                 <div className="title-hero-name">{hero.name}</div>
                 <div className="title-hero-def">🛡️ {hero.baseDef} DEF</div>
               </button>

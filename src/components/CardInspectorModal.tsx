@@ -4,6 +4,7 @@ import { getCardById, HERO_CATALOG, isShieldCard } from '../data/catalogs';
 import { getEnemyIntentInfo } from '../engine/battleEngine';
 import { soundFx } from '../engine/audio';
 import { CardDetailsCard } from './CardDetailsModal';
+import { KidAvatar } from './KidAvatar';
 
 interface CardInspectorModalProps {
   slot: BattleSlot | null;
@@ -24,7 +25,6 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
   const sideSlots = slot.isAlly ? battle.playerSlots : battle.enemySlots;
 
   const avatarBg = heroMeta?.color || (slot.isAlly ? '#3b82f6' : '#a855f7');
-  const initial = slot.name.charAt(0);
 
   const orderBonusActive =
     card.ability?.trigger === 'ORDER_BONUS' &&
@@ -78,12 +78,12 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
         >
           <div className="inspector-header">
             <div className="inspector-title-group">
-              <div
+              <KidAvatar
+                kidId={slot.kidId}
+                name={slot.name}
+                color={avatarBg}
                 className="inspector-avatar"
-                style={{ backgroundColor: avatarBg }}
-              >
-                {initial}
-              </div>
+              />
               <div>
                 <div className="inspector-kid-name">{slot.name}</div>
                 <div className="inspector-kid-sub">

@@ -5,6 +5,7 @@ import { getCardById, HERO_CATALOG } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
 import { GameCard } from './GameCard';
 import { CardDetailsModal } from './CardDetailsModal';
+import { KidAvatar } from './KidAvatar';
 
 interface CardPickScreenProps {
   battle: BattleState;
@@ -57,12 +58,11 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
               <div key={slot.kidId} className="card-pick-row is-ko">
                 <div className="pick-row-header">
                   <div className="pick-row-kid">
-                    <div
-                      className="kid-avatar"
-                      style={{ backgroundColor: heroColor }}
-                    >
-                      {slot.name.charAt(0)}
-                    </div>
+                    <KidAvatar
+                      kidId={slot.kidId}
+                      name={slot.name}
+                      color={heroColor}
+                    />
                     <span className="pick-row-kid-name">{slot.name}</span>
                   </div>
                   <span className="pick-row-ko-pill">💀 KNOCKED OUT</span>
@@ -82,12 +82,11 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
             >
               <div className="pick-row-header">
                 <div className="pick-row-kid">
-                  <div
-                    className="kid-avatar"
-                    style={{ backgroundColor: heroColor }}
-                  >
-                    {slot.name.charAt(0)}
-                  </div>
+                  <KidAvatar
+                    kidId={slot.kidId}
+                    name={slot.name}
+                    color={heroColor}
+                  />
                   <span className="pick-row-kid-name">{slot.name}</span>
                   <span className="pick-row-def-pill">
                     🛡️ {slot.damageTokens}/{slot.baseDef}

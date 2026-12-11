@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { RunStateJSON } from '../models/types';
 import { ENCOUNTER_CATALOG, HERO_CATALOG, getCardById } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
+import { KidAvatar } from './KidAvatar';
 
 interface RunCompleteScreenProps {
   run: RunStateJSON;
@@ -62,12 +63,11 @@ export const RunCompleteScreen: React.FC<RunCompleteScreenProps> = ({
               .join(' • ');
             return (
               <div key={member.kidId} className="celebration-kid-row">
-                <div
-                  className="kid-avatar"
-                  style={{ backgroundColor: hero?.color || '#3b82f6' }}
-                >
-                  {member.name.charAt(0)}
-                </div>
+                <KidAvatar
+                  kidId={member.kidId}
+                  name={member.name}
+                  color={hero?.color || '#3b82f6'}
+                />
                 <div className="celebration-kid-info">
                   <div className="celebration-kid-name">
                     {member.name} (🛡️ {intrinsicDef} DEF)

@@ -10,6 +10,7 @@ import { getCardById, HERO_CATALOG, isShieldCard } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
 import { useLongPress } from '../hooks/useLongPress';
 import { SlotCombatEffects } from './SlotCombatEffects';
+import { KidAvatar } from './KidAvatar';
 
 interface PlayerSlotCardProps {
   slot: BattleSlot;
@@ -122,9 +123,12 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
       )}
 
       <div className="slot-header">
-        <div className="kid-avatar" style={{ backgroundColor: avatarBg }}>
-          {slot.name.charAt(0)}
-        </div>
+        <KidAvatar
+          kidId={slot.kidId}
+          name={slot.name}
+          color={avatarBg}
+          variant="profile"
+        />
 
         <div className="slot-kid-meta">
           <div className="slot-kid-name">{slot.name}</div>
