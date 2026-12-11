@@ -1,12 +1,16 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { BattleSlot } from '../models/types';
+import { BattleSlot, BattleState } from '../models/types';
 import {
   CombatAnimationState,
   getSlotMotionAnimate,
   getSlotMotionTransition,
 } from '../models/combatFeedback';
 import { getCardById, HERO_CATALOG, isShieldCard } from '../data/catalogs';
+import {
+  getPlayerNextActionPreview,
+  PlayerNextActionPreview,
+} from '../engine/battleEngine';
 import { soundFx } from '../engine/audio';
 import { useLongPress } from '../hooks/useLongPress';
 import { SlotCombatEffects } from './SlotCombatEffects';
@@ -15,6 +19,7 @@ import { KidAvatar } from './KidAvatar';
 interface PlayerSlotCardProps {
   slot: BattleSlot;
   index: number;
+  bonusPreview: PlayerNextActionPreview | null;
   isSelected: boolean;
   isShieldTargetable: boolean;
   isEnemyTarget: boolean;
@@ -30,6 +35,7 @@ interface PlayerSlotCardProps {
 const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
   slot,
   index,
+  bonusPreview,
   isSelected,
   isShieldTargetable,
   isEnemyTarget,
@@ -45,8 +51,23 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
   const shieldCard = isShieldCard(card);
   const heroMeta = HERO_CATALOG.find((h) => h.id === slot.kidId);
   const avatarBg = heroMeta?.color || '#3b82f6';
-  const isBuffed = !shieldCard && slot.currentAtk > card.baseAtk;
-  const isDebuffed = !shieldCard && slot.currentAtk < card.baseAtk;
+  const displayedAtk = bonusPreview ? bonusPreview.projectedAtk : slot.currentAtk;
+  const isPreviewBoosted =
+    !shieldCard &&
+    Boolean(bonusPreview && bonusPreview.projectedAtk > slot.currentAtk);
+  const isBuffed = !shieldCard && displayedAtk > card.baseAtk;
+  const isDebuffed = !shieldCard && displayedAtk < card.baseAtk;
+  const hasBonusBadges = Boolean(bonusPreview && bonusPreview.badges.length > 0);
+  const bonusPillText =
+    bonusPreview && bonusPreview.badges.length > 0
+      ? bonusPreview.badges.length === 1
+        ? bonusPreview.badges[0].label
+        : `+${bonusPreview.totalBonus} (${bonusPreview.badges.length})`
+      : null;
+  const bonusPillTitle =
+    bonusPreview && bonusPreview.badges.length > 0
+      ? bonusPreview.badges.map((b) => b.label).join(' • ')
+      : undefined;
   const canAct = isPlayerTurn && !isAnimating && !slot.isKnockedOut && !slot.hasActed;
 
   const isLunging =
@@ -88,19 +109,16 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
   return (
     <motion.div
       id={`player-slot-${index}`}
-      className={`slot-card ${slot.isKnockedOut ? 'knocked-out' : ''} ${
-        slot.hasActed && !slot.isKnockedOut && !isShieldTargetable ? 'acted-card' : ''
-      } ${isSelected ? 'selected-attacker' : ''} ${
-        isShieldTargetable ? 'shieldable-ally' : ''
-      } ${isEnemyTarget && !slot.isKnockedOut ? 'enemy-intent-target' : ''} ${
-        slot.hasTaunt ? 'has-taunt' : ''
-      } ${isLunging ? 'lunging-card' : ''}`}
+      className={`slot-card ${slot.isKnockedOut ? 'knocked-out' : ''} ${slot.hasActed && !slot.isKnockedOut && !isShieldTargetable ? 'acted-card' : ''
+        } ${isSelected ? 'selected-attacker' : ''} ${isShieldTargetable ? 'shieldable-ally' : ''
+        } ${isEnemyTarget && !slot.isKnockedOut ? 'enemy-intent-target' : ''} ${slot.hasTaunt ? 'has-taunt' : ''
+        } ${isLunging ? 'lunging-card' : ''}`}
       style={
         !isSelected && !isShieldTargetable && isEnemyTarget && !slot.isKnockedOut
           ? {
-              borderColor: avatarBg,
-              boxShadow: `0 0 0 1px ${avatarBg}, 0 4px 14px ${avatarBg}59`,
-            }
+            outline: `3px solid ${avatarBg}`,
+            outlineOffset: '1px',
+          }
           : undefined
       }
       animate={getSlotMotionAnimate(isLunging, isHit, true)}
@@ -147,12 +165,12 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
           </div>
         ) : (
           <div
-            className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${
-              isDebuffed ? 'is-debuffed' : ''
-            }`}
+            className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${isDebuffed ? 'is-debuffed' : ''
+              } ${isPreviewBoosted ? 'is-preview-buffed' : ''}`}
+            title={bonusPillTitle}
           >
             <span>⚔️</span>
-            <span>{slot.currentAtk}</span>
+            <span>{displayedAtk}</span>
           </div>
         )}
 
@@ -164,9 +182,9 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
             </div>
           )}
           <div className="stat-def">
-            <span>🛡️</span>
+            <span>❤️</span>
             <span>
-              {slot.damageTokens}/{slot.baseDef}
+              {slot.currentHp}/{slot.baseDef}
             </span>
           </div>
         </div>
@@ -174,12 +192,12 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
 
       <div
         className="damage-pip-bar"
-        title={`Damage: ${slot.damageTokens}/${slot.baseDef}`}
+        title={`Health: ${slot.currentHp}/${slot.baseDef}`}
       >
         {Array.from({ length: slot.baseDef }).map((_, pIdx) => (
           <div
             key={pIdx}
-            className={`pip ${pIdx < slot.damageTokens ? 'filled' : 'empty'}`}
+            className={`pip ${pIdx < slot.currentHp ? 'filled' : 'empty'}`}
           />
         ))}
       </div>
@@ -206,9 +224,29 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
               </button>
             </>
           ) : isSelected ? (
-            <span className="status-pill selected">PICK TARGET →</span>
+            <>
+              <span className="status-pill selected">PICK TARGET →</span>
+              {hasBonusBadges && bonusPillText && (
+                <span
+                  className="status-pill bonus-preview-pill"
+                  title={bonusPillTitle}
+                >
+                  ✨ {bonusPillText}
+                </span>
+              )}
+            </>
           ) : canAct ? (
-            <span className="status-pill ready">READY</span>
+            <>
+              <span className="status-pill ready">READY</span>
+              {hasBonusBadges && bonusPillText && (
+                <span
+                  className="status-pill bonus-preview-pill"
+                  title={bonusPillTitle}
+                >
+                  ✨ {bonusPillText}
+                </span>
+              )}
+            </>
           ) : (
             <span className="status-pill idle">WAITING</span>
           )}
@@ -219,7 +257,7 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
 };
 
 interface PlayerSquadColumnProps {
-  playerSlots: BattleSlot[];
+  battle: BattleState;
   selectedKidId: string | null;
   isSelectedShieldCard: boolean;
   inspectedEnemyTargetIndex: number | null;
@@ -230,11 +268,10 @@ interface PlayerSquadColumnProps {
   onShieldAlly: (targetPlayerIndex: number) => void;
   onInspectCard: (slot: BattleSlot) => void;
   onClearSelections: () => void;
-  onEndTurn: () => void;
 }
 
 export const PlayerSquadColumn: React.FC<PlayerSquadColumnProps> = ({
-  playerSlots,
+  battle,
   selectedKidId,
   isSelectedShieldCard,
   inspectedEnemyTargetIndex,
@@ -245,16 +282,11 @@ export const PlayerSquadColumn: React.FC<PlayerSquadColumnProps> = ({
   onShieldAlly,
   onInspectCard,
   onClearSelections,
-  onEndTurn,
 }) => {
-  const livingPlayers = playerSlots.filter((s) => !s.isKnockedOut);
-  const allPlayersActed =
-    livingPlayers.length > 0 && livingPlayers.every((s) => s.hasActed);
-
   return (
     <div className="squad-column player-squad">
       <div className="squad-cards-list">
-        {playerSlots.map((slot, idx) => {
+        {battle.playerSlots.map((slot, idx) => {
           const isSelected = selectedKidId === slot.kidId;
           const isShieldTargetable =
             isPlayerTurn &&
@@ -262,12 +294,14 @@ export const PlayerSquadColumn: React.FC<PlayerSquadColumnProps> = ({
             isSelectedShieldCard &&
             !isSelected &&
             !slot.isKnockedOut;
+          const bonusPreview = getPlayerNextActionPreview(battle, slot.kidId);
 
           return (
             <PlayerSlotCard
               key={slot.kidId}
               slot={slot}
               index={idx}
+              bonusPreview={bonusPreview}
               isSelected={isSelected}
               isShieldTargetable={isShieldTargetable}
               isEnemyTarget={inspectedEnemyTargetIndex === idx}
@@ -282,28 +316,6 @@ export const PlayerSquadColumn: React.FC<PlayerSquadColumnProps> = ({
           );
         })}
       </div>
-
-      {isPlayerTurn ? (
-        <button
-          className={`end-turn-button ${allPlayersActed ? 'all-acted' : ''}`}
-          disabled={isAnimating}
-          onClick={(e) => {
-            e.stopPropagation();
-            if (isAnimating) return;
-            soundFx.playBell();
-            onEndTurn();
-          }}
-          title={
-            allPlayersActed
-              ? 'All kids acted — End Turn to start Enemy Turn'
-              : 'End Player Turn early and let enemies act'
-          }
-        >
-          END TURN
-        </button>
-      ) : (
-        <div className="squad-footer-spacer" aria-hidden="true" />
-      )}
     </div>
   );
 };

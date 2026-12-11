@@ -12,6 +12,7 @@ interface PackDraftScreenProps {
   boosterPackIds: Record<string, string[]>;
   nextEncounter: EncounterDefinition;
   onCompleteDraft: (picks: DraftPick[]) => void;
+  onOpenSettings: () => void;
 }
 
 type KidDraftStatus = 'pending' | 'picking_swap' | 'upgraded' | 'skipped';
@@ -27,6 +28,7 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
   boosterPackIds,
   nextEncounter,
   onCompleteDraft,
+  onOpenSettings,
 }) => {
   const [activeTabKidId, setActiveTabKidId] = useState<string>(
     squad[0]?.kidId || 'leo'
@@ -199,9 +201,23 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
       <header className="draft-header">
         <div className="draft-badge-row">
           <span className="hud-stage-badge">Booster Pack</span>
-          <span className="draft-next-stage">
-            Next: Stage {nextEncounter.stage} — {nextEncounter.name}
-          </span>
+          <div className="title-top-actions">
+            <span className="draft-next-stage">
+              Next: Stage {nextEncounter.stage} — {nextEncounter.name}
+            </span>
+            <button
+              type="button"
+              className="hud-btn"
+              onClick={() => {
+                soundFx.playTap();
+                onOpenSettings();
+              }}
+              title="Settings"
+              aria-label="Open Settings"
+            >
+              ⚙️
+            </button>
+          </div>
         </div>
         <h2 className="draft-title">Upgrade Your Squad ({resolvedCount}/3)</h2>
         <p className="draft-subtitle">
@@ -285,7 +301,7 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
                 ? `🔄 Step 2: Tap a card to swap for ${
                     getCardById(currentSelection.newCardId!).name
                   }`
-                : `🃏 ${activeMember.name}'s Deck (🛡️ ${
+                : `🃏 ${activeMember.name}'s Deck (❤️ ${
                     heroMeta?.baseDef ?? activeMember.baseDef ?? 8
                   } DEF)`}
             </span>

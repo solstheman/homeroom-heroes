@@ -42,38 +42,16 @@ export const CombatLogModal: React.FC<CombatLogModalProps> = ({ logs, onClose })
             const isDefeat = log.includes('DEFEAT');
             const isRoundHeader = log.includes('Round') && log.includes('begins');
 
+            const entryClass = isRoundHeader
+              ? 'combat-log-entry is-round'
+              : isVictory
+                ? 'combat-log-entry is-victory'
+                : isDefeat || isKnockout
+                  ? 'combat-log-entry is-danger'
+                  : 'combat-log-entry';
+
             return (
-              <div
-                key={idx}
-                style={{
-                  fontSize: '0.78rem',
-                  padding: '6px 10px',
-                  borderRadius: '6px',
-                  background: isRoundHeader
-                    ? 'rgba(245, 158, 11, 0.12)'
-                    : isVictory
-                    ? 'rgba(16, 185, 129, 0.15)'
-                    : isDefeat || isKnockout
-                    ? 'rgba(239, 68, 68, 0.15)'
-                    : 'rgba(0, 0, 0, 0.25)',
-                  borderLeft: isRoundHeader
-                    ? '3px solid var(--gold-accent)'
-                    : isVictory
-                    ? '3px solid #10b981'
-                    : isDefeat || isKnockout
-                    ? '3px solid #ef4444'
-                    : '1px solid rgba(255, 255, 255, 0.05)',
-                  color: isRoundHeader
-                    ? 'var(--gold-accent)'
-                    : isVictory
-                    ? '#34d399'
-                    : isDefeat || isKnockout
-                    ? '#f87171'
-                    : '#e2e8f0',
-                  lineHeight: '1.35',
-                  fontFamily: isRoundHeader ? 'var(--font-display)' : 'var(--font-body)',
-                }}
-              >
+              <div key={idx} className={entryClass}>
                 {log}
               </div>
             );

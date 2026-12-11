@@ -103,7 +103,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
           const targetHero = targetSlot
             ? HERO_CATALOG.find((h) => h.id === targetSlot.kidId)
             : null;
-          const targetColor = targetHero?.color || '#f43f5e';
+          const targetColor = targetHero?.color || '#d9383a';
 
           if (playerElem) {
             const pRect = playerElem.getBoundingClientRect();
@@ -184,7 +184,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
         >
           <polygon
             points="0 0, 7 3.5, 0 7"
-            fill={attackVector?.color || '#f43f5e'}
+            fill={attackVector?.color || '#d9383a'}
           />
         </marker>
         <marker
@@ -195,7 +195,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
           refY="3.5"
           orient="auto"
         >
-          <polygon points="0 0, 7 3.5, 0 7" fill="#10b981" />
+          <polygon points="0 0, 7 3.5, 0 7" fill="#1e8e4e" />
         </marker>
         <marker
           id="intent-arrowhead-shield"
@@ -205,7 +205,7 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
           refY="3.5"
           orient="auto"
         >
-          <polygon points="0 0, 7 3.5, 0 7" fill="#22d3ee" />
+          <polygon points="0 0, 7 3.5, 0 7" fill="#0e7c99" />
         </marker>
       </defs>
 
@@ -241,19 +241,19 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
             <rect
               x={midX - 18}
               y={midY - 10}
-              width="36"
+              width="38"
               height="20"
-              rx="10"
-              fill="#121824"
-              stroke={vectorColor}
-              strokeWidth="1.5"
+              rx="0"
+              fill="#f7f3df"
+              stroke="#161826"
+              strokeWidth="2"
             />
             <text
-              x={midX}
+              x={midX + 1}
               y={midY + 3.5}
               textAnchor="middle"
-              fill="#f8fafc"
-              fontSize="9"
+              fill={vectorColor}
+              fontSize="9.5"
               fontWeight="800"
               fontFamily="var(--font-mono)"
             >
@@ -275,34 +275,34 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
             <path
               d={pathData}
               fill="none"
-              stroke="#22d3ee"
+              stroke="#0e7c99"
               strokeWidth="4"
               strokeOpacity="0.22"
             />
             <path
               d={pathData}
               fill="none"
-              stroke="#22d3ee"
+              stroke="#0e7c99"
               strokeWidth="2.5"
               strokeDasharray="5 3"
               className="targeting-line"
               markerEnd="url(#intent-arrowhead-shield)"
             />
             <rect
-              x={badgeX - 18}
+              x={badgeX - 19}
               y={midY - 10}
-              width="36"
+              width="38"
               height="20"
-              rx="10"
-              fill="#0f172a"
-              stroke="#22d3ee"
-              strokeWidth="1.5"
+              rx="0"
+              fill="#f7f3df"
+              stroke="#161826"
+              strokeWidth="2"
             />
             <text
               x={badgeX}
               y={midY + 3.5}
               textAnchor="middle"
-              fill="#a5f3fc"
+              fill="#0e7c99"
               fontSize="9"
               fontWeight="800"
               fontFamily="var(--font-mono)"
@@ -324,27 +324,27 @@ export const TargetingVectors: React.FC<TargetingVectorsProps> = ({
             <path
               d={pathData}
               fill="none"
-              stroke="#10b981"
+              stroke="#1e8e4e"
               strokeWidth="2.5"
               strokeDasharray="5 3"
               className="targeting-line"
               markerEnd="url(#intent-arrowhead-buff)"
             />
             <rect
-              x={midX - 18}
+              x={midX - 19}
               y={midY - 9}
-              width="36"
+              width="38"
               height="18"
-              rx="9"
-              fill="#0f172a"
-              stroke="#10b981"
-              strokeWidth="1.5"
+              rx="0"
+              fill="#f7f3df"
+              stroke="#161826"
+              strokeWidth="2"
             />
             <text
               x={midX}
               y={midY + 3}
               textAnchor="middle"
-              fill="#6ee7b7"
+              fill="#1e8e4e"
               fontSize="8.5"
               fontWeight="800"
               fontFamily="var(--font-mono)"

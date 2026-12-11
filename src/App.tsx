@@ -19,10 +19,19 @@ import {
   undoRoundCardSelection,
   confirmRoundCardSelections,
   executePlayerAction,
+  canUndoPlayerAction,
+  undoLastPlayerAction,
+  shouldAutoEndPlayerTurn,
   beginEnemyTurn,
   executeSingleEnemyAction,
   finishEnemyTurn,
 } from './engine/battleEngine';
+import {
+  GameSettings,
+  loadSettings,
+  saveSettings,
+  updateSettings,
+} from './engine/settings';
 import { ENCOUNTER_CATALOG, getCardById, isShieldCard } from './data/catalogs';
 import { soundFx } from './engine/audio';
 import { TopHUD } from './components/TopHUD';
@@ -34,8 +43,9 @@ import { VictoryDefeatModal } from './components/VictoryDefeatModal';
 import { PackDraftScreen } from './components/PackDraftScreen';
 import { RunCompleteScreen } from './components/RunCompleteScreen';
 import { TitleScreen } from './components/TitleScreen';
+import { SettingsPage } from './components/SettingsPage';
 
-const STORAGE_KEY = 'homeroom_heroes_run_state_v5';
+const STORAGE_KEY = 'homeroom_heroes_run_state_v6';
 
 function hasRunProgress(run: RunStateJSON): boolean {
   if (
@@ -84,7 +94,8 @@ export default function App() {
           Array.isArray(parsed.activeBattle.roundHistory) &&
           Array.isArray(parsed.activeBattle.playerSlots?.[0]?.drawPile) &&
           Array.isArray(parsed.activeBattle.playerSlots?.[0]?.discardPile) &&
-          typeof parsed.activeBattle.playerSlots?.[0]?.shieldTokens === 'number'
+          typeof parsed.activeBattle.playerSlots?.[0]?.shieldTokens === 'number' &&
+          typeof parsed.activeBattle.playerSlots?.[0]?.currentHp === 'number'
         ) {
           return {
             ...parsed,
@@ -102,6 +113,8 @@ export default function App() {
   const [inspectedEnemyIndex, setInspectedEnemyIndex] = useState<number | null>(null);
   const [inspectedSlot, setInspectedSlot] = useState<BattleSlot | null>(null);
   const [showTitleScreen, setShowTitleScreen] = useState(true);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
   const [isLogOpen, setIsLogOpen] = useState(false);
   const [isMuted, setIsMuted] = useState(() => soundFx.getMuted());
   const [isAnimating, setIsAnimating] = useState(false);
@@ -109,6 +122,7 @@ export default function App() {
     EMPTY_COMBAT_ANIMATION
   );
 
+  const settingsRef = useRef<GameSettings>(settings);
   const runVersionRef = useRef(0);
   const timersRef = useRef<number[]>([]);
   const calloutSeqRef = useRef(0);
@@ -302,12 +316,77 @@ export default function App() {
     ENCOUNTER_CATALOG[run.currentEncounterIndex] || ENCOUNTER_CATALOG[0];
 
   useEffect(() => {
+    settingsRef.current = settings;
+    saveSettings(settings);
+  }, [settings]);
+
+  useEffect(() => {
     try {
       localStorage.setItem(STORAGE_KEY, serializeRun(run));
     } catch (e) {
       console.error('Failed to persist run:', e);
     }
   }, [run]);
+
+  const handleUpdateSettings = (patch: Partial<GameSettings>) => {
+    setSettings((prev) => updateSettings(prev, patch));
+  };
+
+  const handleOpenSettings = () => {
+    if (isAnimating) return;
+    setSelectedKidId(null);
+    setInspectedEnemyIndex(null);
+    setIsSettingsOpen(true);
+  };
+
+  const runEnemyTurnSequence = async (
+    sourceBattle: BattleState,
+    version: number
+  ) => {
+    let workingBattle = beginEnemyTurn(sourceBattle);
+    setRun((prev) => ({ ...prev, activeBattle: workingBattle }));
+
+    for (let idx = 0; idx < workingBattle.enemySlots.length; idx++) {
+      const enemy = workingBattle.enemySlots[idx];
+      if (enemy.isKnockedOut || enemy.hasActed) continue;
+
+      const enemyIsShield = isShieldCard(getCardById(enemy.cardId));
+
+      await waitMs(140);
+      if (runVersionRef.current !== version) return;
+
+      if (!enemyIsShield) {
+        setAnimationState((prev) => ({
+          ...prev,
+          lungingActor: { side: 'ENEMY', index: idx },
+        }));
+        soundFx.playAttack();
+
+        await waitMs(140);
+        if (runVersionRef.current !== version) return;
+      }
+
+      const prevCount = workingBattle.events?.length ?? 0;
+      workingBattle = executeSingleEnemyAction(workingBattle, idx);
+      setRun((prev) => ({ ...prev, activeBattle: workingBattle }));
+      triggerEventsFeedback(prevCount, workingBattle);
+
+      await waitMs(300);
+      if (runVersionRef.current !== version) return;
+
+      if (workingBattle.winner !== null) {
+        setIsAnimating(false);
+        return;
+      }
+    }
+
+    await waitMs(120);
+    if (runVersionRef.current !== version) return;
+
+    const nextRoundBattle = finishEnemyTurn(workingBattle);
+    setRun((prev) => ({ ...prev, activeBattle: nextRoundBattle }));
+    setIsAnimating(false);
+  };
 
   const handleClearSelections = () => {
     if (isAnimating) return;
@@ -347,6 +426,19 @@ export default function App() {
 
     await waitMs(280);
     if (runVersionRef.current !== version) return;
+
+    if (
+      shouldAutoEndPlayerTurn(
+        nextBattle,
+        settingsRef.current.autoEndTurnAfterLastAction
+      )
+    ) {
+      await waitMs(180);
+      if (runVersionRef.current !== version) return;
+      soundFx.playBell();
+      await runEnemyTurnSequence(nextBattle, version);
+      return;
+    }
 
     setIsAnimating(false);
   };
@@ -396,6 +488,19 @@ export default function App() {
       await waitMs(250);
       if (runVersionRef.current !== version) return;
 
+      if (
+        shouldAutoEndPlayerTurn(
+          nextBattle,
+          settingsRef.current.autoEndTurnAfterLastAction
+        )
+      ) {
+        await waitMs(180);
+        if (runVersionRef.current !== version) return;
+        soundFx.playBell();
+        await runEnemyTurnSequence(nextBattle, version);
+        return;
+      }
+
       setIsAnimating(false);
       return;
     }
@@ -410,6 +515,57 @@ export default function App() {
     setInspectedSlot(slot);
   };
 
+  const handleUndoPlayerAction = useCallback(() => {
+    if (!battle || isAnimating || !canUndoPlayerAction(battle)) return;
+    clearCombatChoreography();
+    soundFx.playUndo();
+    setSelectedKidId(null);
+    setInspectedEnemyIndex(null);
+    setInspectedSlot(null);
+    const prevBattle = undoLastPlayerAction(battle);
+    setRun((prev) => ({
+      ...prev,
+      activeBattle: prevBattle,
+    }));
+  }, [battle, isAnimating, clearCombatChoreography]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        showTitleScreen ||
+        isSettingsOpen ||
+        run.isRunComplete ||
+        run.pendingBoosterPack ||
+        inspectedSlot ||
+        isLogOpen
+      ) {
+        return;
+      }
+      if (
+        (e.metaKey || e.ctrlKey) &&
+        !e.shiftKey &&
+        e.key.toLowerCase() === 'z'
+      ) {
+        if (battle && !isAnimating && canUndoPlayerAction(battle)) {
+          e.preventDefault();
+          handleUndoPlayerAction();
+        }
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    showTitleScreen,
+    isSettingsOpen,
+    run.isRunComplete,
+    run.pendingBoosterPack,
+    inspectedSlot,
+    isLogOpen,
+    battle,
+    isAnimating,
+    handleUndoPlayerAction,
+  ]);
+
   const handleEndTurn = async () => {
     if (!battle || isAnimating || battle.phase !== 'PLAYER_TURN' || battle.winner) return;
 
@@ -418,49 +574,7 @@ export default function App() {
     setSelectedKidId(null);
     setInspectedEnemyIndex(null);
 
-    let workingBattle = beginEnemyTurn(battle);
-    setRun((prev) => ({ ...prev, activeBattle: workingBattle }));
-
-    for (let idx = 0; idx < workingBattle.enemySlots.length; idx++) {
-      const enemy = workingBattle.enemySlots[idx];
-      if (enemy.isKnockedOut || enemy.hasActed) continue;
-
-      const enemyIsShield = isShieldCard(getCardById(enemy.cardId));
-
-      await waitMs(140);
-      if (runVersionRef.current !== version) return;
-
-      if (!enemyIsShield) {
-        setAnimationState((prev) => ({
-          ...prev,
-          lungingActor: { side: 'ENEMY', index: idx },
-        }));
-        soundFx.playAttack();
-
-        await waitMs(140);
-        if (runVersionRef.current !== version) return;
-      }
-
-      const prevCount = workingBattle.events?.length ?? 0;
-      workingBattle = executeSingleEnemyAction(workingBattle, idx);
-      setRun((prev) => ({ ...prev, activeBattle: workingBattle }));
-      triggerEventsFeedback(prevCount, workingBattle);
-
-      await waitMs(300);
-      if (runVersionRef.current !== version) return;
-
-      if (workingBattle.winner !== null) {
-        setIsAnimating(false);
-        return;
-      }
-    }
-
-    await waitMs(120);
-    if (runVersionRef.current !== version) return;
-
-    const nextRoundBattle = finishEnemyTurn(workingBattle);
-    setRun((prev) => ({ ...prev, activeBattle: nextRoundBattle }));
-    setIsAnimating(false);
+    await runEnemyTurnSequence(battle, version);
   };
 
   const handleAdvanceFromBattle = () => {
@@ -520,6 +634,18 @@ export default function App() {
     setRun((prev) => ({ ...prev, activeBattle: nextBattle }));
   };
 
+  if (isSettingsOpen) {
+    return (
+      <div className="device-viewport">
+        <SettingsPage
+          settings={settings}
+          onUpdateSettings={handleUpdateSettings}
+          onClose={() => setIsSettingsOpen(false)}
+        />
+      </div>
+    );
+  }
+
   if (showTitleScreen) {
     return (
       <div className="device-viewport">
@@ -528,6 +654,7 @@ export default function App() {
           hasSavedProgress={hasRunProgress(run)}
           isMuted={isMuted}
           onToggleMute={handleToggleMute}
+          onOpenSettings={handleOpenSettings}
           onContinueRun={() => setShowTitleScreen(false)}
           onStartNewRun={() => {
             handleRestart();
@@ -556,6 +683,7 @@ export default function App() {
           boosterPackIds={run.pendingBoosterPack}
           nextEncounter={nextEncounter}
           onCompleteDraft={handleCompleteDraft}
+          onOpenSettings={handleOpenSettings}
         />
       </div>
     );
@@ -581,6 +709,7 @@ export default function App() {
           onSelectCard={handleSelectRoundCard}
           onUndoKid={handleUndoRoundCard}
           onStartRound={handleConfirmRoundCards}
+          onOpenSettings={handleOpenSettings}
         />
       </div>
     );
@@ -593,6 +722,7 @@ export default function App() {
         encounter={currentEncounter}
         isMuted={isMuted}
         onToggleMute={handleToggleMute}
+        onOpenSettings={handleOpenSettings}
         onOpenLog={() => setIsLogOpen(true)}
         onRestart={handleRestart}
       />
@@ -607,6 +737,7 @@ export default function App() {
         onShieldAlly={handleShieldAlly}
         onEnemyClick={handleEnemyClick}
         onInspectCard={handleInspectCard}
+        onUndoAction={handleUndoPlayerAction}
         onEndTurn={handleEndTurn}
         onClearSelections={handleClearSelections}
       />

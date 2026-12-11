@@ -37,7 +37,7 @@ export const VictoryDefeatModal: React.FC<VictoryDefeatModalProps> = ({
         animate={{ scale: 1, opacity: 1, y: 0 }}
         transition={{ type: 'spring', stiffness: 320, damping: 24 }}
         style={{
-          borderTop: `5px solid ${isVictory ? '#10b981' : '#ef4444'}`,
+          borderTop: `5px solid ${isVictory ? '#1e8e4e' : '#d9383a'}`,
           padding: '20px 16px',
         }}
       >

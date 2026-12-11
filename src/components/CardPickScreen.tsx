@@ -13,6 +13,7 @@ interface CardPickScreenProps {
   onSelectCard: (kidId: string, cardId: string) => void;
   onUndoKid: (kidId: string) => void;
   onStartRound: () => void;
+  onOpenSettings: () => void;
 }
 
 export const CardPickScreen: React.FC<CardPickScreenProps> = ({
@@ -21,6 +22,7 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
   onSelectCard,
   onUndoKid,
   onStartRound,
+  onOpenSettings,
 }) => {
   const [inspectedCard, setInspectedCard] = useState<CardDefinition | null>(
     null
@@ -38,9 +40,23 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
             <span>⚡</span>
             <span>ROUND {battle.round}</span>
           </div>
-          <span className="card-pick-stage-label">
-            Stage {encounter.stage} • {encounter.name}
-          </span>
+          <div className="title-top-actions">
+            <span className="card-pick-stage-label">
+              Stage {encounter.stage} • {encounter.name}
+            </span>
+            <button
+              type="button"
+              className="hud-btn"
+              onClick={() => {
+                soundFx.playTap();
+                onOpenSettings();
+              }}
+              title="Settings"
+              aria-label="Open Settings"
+            >
+              ⚙️
+            </button>
+          </div>
         </div>
         <div className="card-pick-prompt">
           Tap 1 card per hero • Hold any card for details
@@ -89,7 +105,7 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
                   />
                   <span className="pick-row-kid-name">{slot.name}</span>
                   <span className="pick-row-def-pill">
-                    🛡️ {slot.damageTokens}/{slot.baseDef}
+                    ❤️ {slot.currentHp}/{slot.baseDef}
                   </span>
                 </div>
 

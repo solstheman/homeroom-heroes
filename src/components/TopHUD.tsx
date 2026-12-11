@@ -7,6 +7,7 @@ interface TopHUDProps {
   encounter: EncounterDefinition;
   isMuted: boolean;
   onToggleMute: () => void;
+  onOpenSettings: () => void;
   onOpenLog: () => void;
   onRestart: () => void;
 }
@@ -16,13 +17,10 @@ export const TopHUD: React.FC<TopHUDProps> = ({
   encounter,
   isMuted,
   onToggleMute,
+  onOpenSettings,
   onOpenLog,
   onRestart,
 }) => {
-  const latestLog =
-    battle.combatLog[battle.combatLog.length - 1] ||
-    'Tap a kid to act, or tap an enemy to check intent...';
-
   const phaseLabel =
     battle.phase === 'PLAYER_TURN'
       ? 'YOUR TURN'
@@ -48,6 +46,18 @@ export const TopHUD: React.FC<TopHUDProps> = ({
             aria-label="Toggle Sound"
           >
             {isMuted ? '🔇' : '🔊'}
+          </button>
+
+          <button
+            className="hud-btn"
+            onClick={() => {
+              soundFx.playTap();
+              onOpenSettings();
+            }}
+            title="Settings"
+            aria-label="Open Settings"
+          >
+            ⚙️
           </button>
 
           <button
@@ -88,10 +98,6 @@ export const TopHUD: React.FC<TopHUDProps> = ({
           <span className="phase-dot" />
           <span>{phaseLabel}</span>
         </div>
-      </div>
-
-      <div className="combat-log-ticker" onClick={onOpenLog} title="Click to view full combat log">
-        {latestLog}
       </div>
     </header>
   );

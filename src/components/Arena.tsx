@@ -3,7 +3,8 @@ import { motion } from 'framer-motion';
 import { BattleState, BattleSlot } from '../models/types';
 import { CombatAnimationState } from '../models/combatFeedback';
 import { getCardById, isShieldCard } from '../data/catalogs';
-import { getEnemyIntentInfo } from '../engine/battleEngine';
+import { canUndoPlayerAction, getEnemyIntentInfo } from '../engine/battleEngine';
+import { soundFx } from '../engine/audio';
 import { PlayerSquadColumn } from './PlayerSquadColumn';
 import { EnemySquadColumn } from './EnemySquadColumn';
 import { TargetingVectors } from './TargetingVectors';
@@ -18,6 +19,7 @@ interface ArenaProps {
   onShieldAlly: (targetPlayerIndex: number) => void;
   onEnemyClick: (enemyIndex: number) => void;
   onInspectCard: (slot: BattleSlot) => void;
+  onUndoAction: () => void;
   onEndTurn: () => void;
   onClearSelections: () => void;
 }
@@ -32,11 +34,18 @@ export const Arena: React.FC<ArenaProps> = ({
   onShieldAlly,
   onEnemyClick,
   onInspectCard,
+  onUndoAction,
   onEndTurn,
   onClearSelections,
 }) => {
   const arenaRef = useRef<HTMLDivElement | null>(null);
   const isPlayerTurn = battle.phase === 'PLAYER_TURN' && !battle.winner;
+  const canUndo = !isAnimating && canUndoPlayerAction(battle);
+  const undoCount = battle.roundHistory.length;
+
+  const livingPlayers = battle.playerSlots.filter((s) => !s.isKnockedOut);
+  const allPlayersActed =
+    livingPlayers.length > 0 && livingPlayers.every((s) => s.hasActed);
 
   const selectedSlot = selectedPlayerKidId
     ? battle.playerSlots.find((s) => s.kidId === selectedPlayerKidId)
@@ -84,7 +93,7 @@ export const Arena: React.FC<ArenaProps> = ({
       )}
 
       <PlayerSquadColumn
-        playerSlots={battle.playerSlots}
+        battle={battle}
         selectedKidId={selectedPlayerKidId}
         isSelectedShieldCard={isSelectedShieldCard}
         inspectedEnemyTargetIndex={inspectedAttackTargetIndex}
@@ -95,7 +104,6 @@ export const Arena: React.FC<ArenaProps> = ({
         onShieldAlly={onShieldAlly}
         onInspectCard={onInspectCard}
         onClearSelections={onClearSelections}
-        onEndTurn={onEndTurn}
       />
 
       <div className="center-divider-strip" aria-hidden="true">
@@ -114,6 +122,60 @@ export const Arena: React.FC<ArenaProps> = ({
         onEnemyClick={onEnemyClick}
         onInspectCard={onInspectCard}
       />
+
+      <div
+        className="arena-action-bar"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {isPlayerTurn ? (
+          <>
+            <button
+              type="button"
+              className={`undo-action-button ${canUndo ? 'can-undo' : ''}`}
+              disabled={!canUndo}
+              onClick={() => {
+                if (!canUndo) return;
+                onUndoAction();
+              }}
+              aria-label={
+                undoCount > 0
+                  ? `Undo last action (${undoCount} available)`
+                  : 'Undo last action'
+              }
+              title={
+                canUndo
+                  ? `Undo last action (${undoCount} this round) • Ctrl+Z`
+                  : 'No actions to undo this round'
+              }
+            >
+              <span>↩ UNDO</span>
+              {undoCount > 0 && (
+                <span className="undo-count-badge">{undoCount}</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={`end-turn-button ${allPlayersActed ? 'all-acted' : ''}`}
+              disabled={isAnimating}
+              onClick={() => {
+                if (isAnimating) return;
+                soundFx.playBell();
+                onEndTurn();
+              }}
+              title={
+                allPlayersActed
+                  ? 'All kids acted — End Turn to start Enemy Turn'
+                  : 'End Player Turn early and let enemies act'
+              }
+            >
+              END TURN
+            </button>
+          </>
+        ) : (
+          <div className="arena-footer-spacer" aria-hidden="true" />
+        )}
+      </div>
     </motion.main>
   );
 };

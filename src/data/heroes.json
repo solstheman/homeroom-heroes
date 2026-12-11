@@ -3,7 +3,7 @@
     "id": "leo",
     "name": "Leo",
     "nickname": "The Recess Captain",
-    "color": "#ef4444",
+    "color": "#d9383a",
     "baseDef": 8,
     "defaultCardId": "strike_vanguard",
     "deck": [
@@ -20,7 +20,7 @@
     "id": "maya",
     "name": "Maya",
     "nickname": "The Planner",
-    "color": "#3b82f6",
+    "color": "#256bd4",
     "baseDef": 9,
     "defaultCardId": "shield_wall",
     "deck": [
@@ -37,7 +37,7 @@
     "id": "sam",
     "name": "Sam",
     "nickname": "The Prankster",
-    "color": "#10b981",
+    "color": "#1e8e4e",
     "baseDef": 7,
     "defaultCardId": "distraction_glare",
     "deck": [

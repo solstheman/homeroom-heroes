@@ -4,7 +4,7 @@ const config: CapacitorConfig = {
   appId: 'com.homeroomheroes.app',
   appName: 'Homeroom Heroes',
   webDir: 'dist',
-  backgroundColor: '#0a0d14',
+  backgroundColor: '#1c2238',
   android: {
     allowMixedContent: false,
   },

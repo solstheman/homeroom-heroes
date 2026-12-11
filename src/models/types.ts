@@ -74,8 +74,8 @@ export interface BattleSlot {
   baseAtk: number;
   currentAtk: number;
   baseDef: number;
+  currentHp: number;
   shieldTokens: number;
-  damageTokens: number;
   isKnockedOut: boolean;
   order: 1 | 2 | 3 | null;
   targetIndex: number | null;

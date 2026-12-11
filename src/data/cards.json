@@ -20,7 +20,7 @@
       "trigger": "ON_ATTACK",
       "effectType": "EXECUTE_BONUS",
       "value": 2,
-      "description": "Piledriver: Deals +2 damage if target already has damage tokens."
+      "description": "Piledriver: Deals +2 damage if target is below full health."
     },
     "flavorText": "Watch out for the lockers!"
   },
@@ -80,7 +80,7 @@
       "trigger": "ON_ATTACK",
       "effectType": "PRISTINE_BONUS",
       "value": 2,
-      "description": "Mint Condition: Deals +2 damage if this card has 0 damage tokens."
+      "description": "Mint Condition: Deals +2 damage while at full health."
     },
     "flavorText": "Trapper Keeper, 3-ring steel spine."
   },
@@ -248,7 +248,7 @@
       "trigger": "ON_ATTACK",
       "effectType": "EXECUTE_BONUS",
       "value": 2,
-      "description": "Intimidation: Deals +2 bonus damage if target has damage tokens."
+      "description": "Intimidation: Deals +2 bonus damage if target is below full health."
     },
     "flavorText": "KICK the door shut."
   },
@@ -343,7 +343,7 @@
       "trigger": "ON_ATTACK",
       "effectType": "EXECUTE_BONUS",
       "value": 2,
-      "description": "Ankle Breaker: Deals +2 damage if target has damage tokens."
+      "description": "Ankle Breaker: Deals +2 damage if target is below full health."
     },
     "flavorText": "Built-in counter says 999 rotations."
   },
@@ -392,7 +392,7 @@
       "trigger": "ON_ATTACK",
       "effectType": "PRISTINE_BONUS",
       "value": 2,
-      "description": "Headhunter: Deals +2 damage if this card has 0 damage tokens."
+      "description": "Headhunter: Deals +2 damage while at full health."
     },
     "flavorText": "Makes that unmistakable 'PWANG!' sound."
   },
@@ -452,7 +452,7 @@
       "trigger": "ON_ATTACK",
       "effectType": "EXECUTE_BONUS",
       "value": 2,
-      "description": "Stinger: Deals +2 damage if target already has damage tokens."
+      "description": "Stinger: Deals +2 damage if target is below full health."
     },
     "flavorText": "Folded twice around thumb and index finger."
   },

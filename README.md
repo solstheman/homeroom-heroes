@@ -21,7 +21,7 @@ Each round flows through four phases:
    - Long-press (or right-click on desktop) any unit card to open the detailed `CardInspectorModal`.
    - Tap **`END TURN`** beneath the player squad when ready.
 3. **Enemy Turn (`ENEMY_TURN`)**: Surviving enemies execute their committed actions sequentially top-down (`0 → 1 → 2`).
-4. **Resolution & Knockouts**: Units accumulate damage tokens against their intrinsic `baseDef`; reaching `damageTokens >= baseDef` knocks a unit out immediately.
+4. **Resolution & Knockouts**: Units start at full health (`currentHp === baseDef`, e.g. `8/8`) and lose health when hit; reaching `0` HP (`0/8`) knocks a unit out immediately.
 
 ### 4-Stage Gauntlet & Booster Drafts
 1. **Stage 1: Hallway Patrol** *(Monitor Tim, Monitor Becky, Captain Ned)* → Booster Pack
@@ -41,7 +41,7 @@ Between stages 1–3, the **3×3 Booster Pack Draft** shows 3 square booster cho
 - **`src/components/`**: Mobile-portrait React UI (`390px–430px`) powered by Framer Motion (`CardPickScreen.tsx`, `Arena.tsx`, `PackDraftScreen.tsx`, `GameCard.tsx`, `CardInspectorModal.tsx`, etc.).
 - **`tests/`**: Vitest unit test suite (`battleEngine.test.ts`).
 
-The entire campaign and combat state lives in a single JSON-serializable `RunStateJSON` structure persisted automatically to `localStorage` (`homeroom_heroes_run_state_v5`).
+The entire campaign and combat state lives in a single JSON-serializable `RunStateJSON` structure persisted automatically to `localStorage` (`homeroom_heroes_run_state_v6`).
 
 For full architecture diagrams, rules documentation, and upcoming work, see [plan.md](./plan.md).
 

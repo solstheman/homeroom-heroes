@@ -21,6 +21,40 @@ export interface EnemyIntentInfo {
   buffAmount: number;
 }
 
+export type NextActionBonusKind =
+  | 'ORDER_BONUS'
+  | 'RALLY_BUFF'
+  | 'PRISTINE_BONUS'
+  | 'EXECUTE_BONUS'
+  | 'PUNISH_SLOW';
+
+export interface NextActionBonusBadge {
+  kind: NextActionBonusKind;
+  label: string;
+  bonusValue: number;
+  isTargetConditional: boolean;
+}
+
+export interface PlayerNextActionPreview {
+  nextOrder: 1 | 2 | 3;
+  baseEffectiveAtk: number;
+  projectedAtk: number;
+  orderBonus: number;
+  rallyBonus: number;
+  pristineBonus: number;
+  executeBonus: number;
+  punishSlowBonus: number;
+  totalBonus: number;
+  badges: NextActionBonusBadge[];
+}
+
+export interface EnemyTargetBonusPreview {
+  enemyIndex: number;
+  bonusDamage: number;
+  projectedDamage: number;
+  badges: NextActionBonusBadge[];
+}
+
 /**
  * Computes a slot's effective ATK from baseAtk, UNDERDOG, ORDER_BONUS, and roundAtkModifier.
  */
@@ -109,6 +143,16 @@ function drawRoundChoices(
   };
 }
 
+function cloneBattleSlot(slot: BattleSlot): BattleSlot {
+  return {
+    ...slot,
+    deck: [...slot.deck],
+    drawPile: [...slot.drawPile],
+    discardPile: [...slot.discardPile],
+    drawnCardIds: [...slot.drawnCardIds],
+  };
+}
+
 /**
  * Creates a flat, JSON-serializable snapshot of BattleState (excluding roundHistory) for Undo.
  */
@@ -116,20 +160,8 @@ function createSnapshot(state: BattleState): BattleStateSnapshot {
   return {
     round: state.round,
     phase: state.phase,
-    playerSlots: state.playerSlots.map((s) => ({
-      ...s,
-      deck: [...s.deck],
-      drawPile: [...s.drawPile],
-      discardPile: [...s.discardPile],
-      drawnCardIds: [...s.drawnCardIds],
-    })),
-    enemySlots: state.enemySlots.map((s) => ({
-      ...s,
-      deck: [...s.deck],
-      drawPile: [...s.drawPile],
-      discardPile: [...s.discardPile],
-      drawnCardIds: [...s.drawnCardIds],
-    })),
+    playerSlots: state.playerSlots.map(cloneBattleSlot),
+    enemySlots: state.enemySlots.map(cloneBattleSlot),
     combatLog: [...state.combatLog],
     winner: state.winner,
     events: state.events ? state.events.map((e) => ({ ...e })) : [],
@@ -152,6 +184,8 @@ export function initBattle(
     const hasTaunt =
       card.ability?.trigger === 'PASSIVE' && card.ability.effectType === 'TAUNT';
 
+    const maxHp = member.baseDef ?? getKidById(member.kidId).baseDef;
+
     return {
       kidId: member.kidId,
       name: member.name,
@@ -163,9 +197,9 @@ export function initBattle(
       pickedCardId: null,
       baseAtk: card.baseAtk,
       currentAtk: card.baseAtk,
-      baseDef: member.baseDef ?? getKidById(member.kidId).baseDef,
+      baseDef: maxHp,
+      currentHp: maxHp,
       shieldTokens: 0,
-      damageTokens: 0,
       isKnockedOut: false,
       order: null,
       targetIndex: null,
@@ -194,8 +228,8 @@ export function initBattle(
       baseAtk: card.baseAtk,
       currentAtk: card.baseAtk,
       baseDef: enemy.baseDef,
+      currentHp: enemy.baseDef,
       shieldTokens: 0,
-      damageTokens: 0,
       isKnockedOut: false,
       order: null,
       targetIndex: null,
@@ -262,10 +296,10 @@ export function generateEnemyPlan(state: BattleState): BattleState {
       let bestScore = -Infinity;
       for (const eIdx of livingEnemyIndices) {
         const ally = state.enemySlots[eIdx];
-        const damageRatio = ally.damageTokens / ally.baseDef;
+        const missingHealthRatio = (ally.baseDef - ally.currentHp) / ally.baseDef;
         const tauntBonus = ally.hasTaunt ? 0.35 : 0;
         const teammateBonus = eIdx !== idx ? 0.05 : 0;
-        const score = damageRatio + tauntBonus + teammateBonus;
+        const score = missingHealthRatio + tauntBonus + teammateBonus;
         if (score > bestScore) {
           bestScore = score;
           bestAlly = eIdx;
@@ -279,9 +313,10 @@ export function generateEnemyPlan(state: BattleState): BattleState {
       let closestToDeath = -Infinity;
       for (const pIdx of livingPlayerIndices) {
         const pSlot = state.playerSlots[pIdx];
-        const margin = pSlot.damageTokens / pSlot.baseDef;
-        if (margin > closestToDeath) {
-          closestToDeath = margin;
+        const missingHealthRatio =
+          (pSlot.baseDef - pSlot.currentHp) / pSlot.baseDef;
+        if (missingHealthRatio > closestToDeath) {
+          closestToDeath = missingHealthRatio;
           bestTarget = pIdx;
         }
       }
@@ -632,18 +667,268 @@ export function executePlayerAction(
 }
 
 /**
+ * Returns true if the battle is in PLAYER_TURN with at least one recorded action to undo.
+ */
+export function canUndoPlayerAction(state: BattleState): boolean {
+  return (
+    state.phase === 'PLAYER_TURN' &&
+    state.winner === null &&
+    state.roundHistory.length > 0
+  );
+}
+
+export function shouldAutoEndPlayerTurn(
+  state: BattleState,
+  autoEndEnabled: boolean
+): boolean {
+  if (!autoEndEnabled || state.phase !== 'PLAYER_TURN' || state.winner !== null) {
+    return false;
+  }
+
+  const livingPlayers = state.playerSlots.filter((s) => !s.isKnockedOut);
+  if (livingPlayers.length === 0) {
+    return false;
+  }
+
+  return livingPlayers.every((s) => s.hasActed);
+}
+
+export function getPlayerNextActionPreview(
+  state: BattleState,
+  kidId: string
+): PlayerNextActionPreview | null {
+  if (state.phase !== 'PLAYER_TURN' || state.winner !== null) {
+    return null;
+  }
+
+  const slot = state.playerSlots.find((s) => s.kidId === kidId);
+  if (!slot || slot.isKnockedOut || slot.hasActed) {
+    return null;
+  }
+
+  const card = getCardById(slot.cardId);
+  if (isShieldCard(card)) {
+    return null;
+  }
+
+  const nextOrder = Math.min(3, state.playerActionsTaken + 1) as 1 | 2 | 3;
+  const badges: NextActionBonusBadge[] = [];
+
+  let orderBonus = 0;
+  if (
+    card.ability?.trigger === 'ORDER_BONUS' &&
+    card.ability.orderCondition === nextOrder
+  ) {
+    orderBonus = card.ability.value;
+    const orderTag =
+      nextOrder === 1 ? '1ST' : nextOrder === 2 ? '2ND' : '3RD';
+    badges.push({
+      kind: 'ORDER_BONUS',
+      label: `${orderTag} +${orderBonus}`,
+      bonusValue: orderBonus,
+      isTargetConditional: false,
+    });
+  }
+
+  const rallyBonus =
+    state.pendingPlayerAtkBuff > 0 ? state.pendingPlayerAtkBuff : 0;
+  if (rallyBonus > 0) {
+    badges.push({
+      kind: 'RALLY_BUFF',
+      label: `RALLY +${rallyBonus}`,
+      bonusValue: rallyBonus,
+      isTargetConditional: false,
+    });
+  }
+
+  let pristineBonus = 0;
+  if (
+    card.ability?.trigger === 'ON_ATTACK' &&
+    card.ability.effectType === 'PRISTINE_BONUS' &&
+    slot.currentHp >= slot.baseDef
+  ) {
+    pristineBonus = card.ability.value;
+    badges.push({
+      kind: 'PRISTINE_BONUS',
+      label: `FULL HP +${pristineBonus}`,
+      bonusValue: pristineBonus,
+      isTargetConditional: false,
+    });
+  }
+
+  const hasPierceTaunt =
+    card.ability?.trigger === 'ON_ATTACK' &&
+    card.ability.effectType === 'PIERCE_TAUNT';
+  const enemyTauntIdx = state.enemySlots.findIndex(
+    (e) => !e.isKnockedOut && e.hasTaunt
+  );
+  const reachableEnemies =
+    !hasPierceTaunt && enemyTauntIdx !== -1
+      ? [state.enemySlots[enemyTauntIdx]]
+      : state.enemySlots.filter((e) => !e.isKnockedOut);
+
+  let executeBonus = 0;
+  if (
+    card.ability?.trigger === 'ON_ATTACK' &&
+    card.ability.effectType === 'EXECUTE_BONUS' &&
+    reachableEnemies.some((e) => e.currentHp < e.baseDef)
+  ) {
+    executeBonus = card.ability.value;
+    badges.push({
+      kind: 'EXECUTE_BONUS',
+      label: `EXEC +${executeBonus}`,
+      bonusValue: executeBonus,
+      isTargetConditional: true,
+    });
+  }
+
+  let punishSlowBonus = 0;
+  if (
+    card.ability?.trigger === 'ON_ATTACK' &&
+    card.ability.effectType === 'PUNISH_SLOW' &&
+    reachableEnemies.some((e) => e.order !== null && e.order > nextOrder)
+  ) {
+    punishSlowBonus = card.ability.value;
+    badges.push({
+      kind: 'PUNISH_SLOW',
+      label: `FAST +${punishSlowBonus}`,
+      bonusValue: punishSlowBonus,
+      isTargetConditional: true,
+    });
+  }
+
+  const simulatedSlot: BattleSlot = {
+    ...slot,
+    order: nextOrder,
+    roundAtkModifier: slot.roundAtkModifier + rallyBonus,
+  };
+  const projectedAtk = computeEffectiveAtk(
+    simulatedSlot,
+    state.playerSlots,
+    true
+  );
+
+  return {
+    nextOrder,
+    baseEffectiveAtk: slot.currentAtk,
+    projectedAtk,
+    orderBonus,
+    rallyBonus,
+    pristineBonus,
+    executeBonus,
+    punishSlowBonus,
+    totalBonus:
+      orderBonus + rallyBonus + pristineBonus + executeBonus + punishSlowBonus,
+    badges,
+  };
+}
+
+export function getEnemyTargetBonusPreview(
+  state: BattleState,
+  kidId: string,
+  enemyIndex: number
+): EnemyTargetBonusPreview | null {
+  if (state.phase !== 'PLAYER_TURN' || state.winner !== null) {
+    return null;
+  }
+
+  const attacker = state.playerSlots.find((s) => s.kidId === kidId);
+  if (!attacker || attacker.isKnockedOut || attacker.hasActed) {
+    return null;
+  }
+
+  const attackerCard = getCardById(attacker.cardId);
+  if (isShieldCard(attackerCard)) {
+    return null;
+  }
+
+  const target = state.enemySlots[enemyIndex];
+  if (!target || target.isKnockedOut) {
+    return null;
+  }
+
+  const hasPierceTaunt =
+    attackerCard.ability?.trigger === 'ON_ATTACK' &&
+    attackerCard.ability.effectType === 'PIERCE_TAUNT';
+  const enemyTauntIdx = state.enemySlots.findIndex(
+    (e) => !e.isKnockedOut && e.hasTaunt
+  );
+  if (!hasPierceTaunt && enemyTauntIdx !== -1 && enemyTauntIdx !== enemyIndex) {
+    return null;
+  }
+
+  const nextOrder = Math.min(3, state.playerActionsTaken + 1) as 1 | 2 | 3;
+  const badges: NextActionBonusBadge[] = [];
+  let bonusDamage = 0;
+
+  if (attackerCard.ability?.trigger === 'ON_ATTACK') {
+    if (
+      attackerCard.ability.effectType === 'EXECUTE_BONUS' &&
+      target.currentHp < target.baseDef
+    ) {
+      bonusDamage += attackerCard.ability.value;
+      badges.push({
+        kind: 'EXECUTE_BONUS',
+        label: `EXEC +${attackerCard.ability.value}`,
+        bonusValue: attackerCard.ability.value,
+        isTargetConditional: true,
+      });
+    }
+
+    if (
+      attackerCard.ability.effectType === 'PUNISH_SLOW' &&
+      target.order !== null &&
+      target.order > nextOrder
+    ) {
+      bonusDamage += attackerCard.ability.value;
+      badges.push({
+        kind: 'PUNISH_SLOW',
+        label: `FAST +${attackerCard.ability.value}`,
+        bonusValue: attackerCard.ability.value,
+        isTargetConditional: true,
+      });
+    }
+  }
+
+  if (badges.length === 0) {
+    return null;
+  }
+
+  const rallyBonus =
+    state.pendingPlayerAtkBuff > 0 ? state.pendingPlayerAtkBuff : 0;
+  const simulatedSlot: BattleSlot = {
+    ...attacker,
+    order: nextOrder,
+    roundAtkModifier: attacker.roundAtkModifier + rallyBonus,
+  };
+  simulatedSlot.currentAtk = computeEffectiveAtk(
+    simulatedSlot,
+    state.playerSlots,
+    true
+  );
+  const projectedDamage = computeAttackDamage(simulatedSlot, target).damage;
+
+  return {
+    enemyIndex,
+    bonusDamage,
+    projectedDamage,
+    badges,
+  };
+}
+
+/**
  * Restores the battle state to immediately before the most recent player action in this round.
  */
 export function undoLastPlayerAction(state: BattleState): BattleState {
-  if (state.phase !== 'PLAYER_TURN' || state.roundHistory.length === 0) {
+  if (!canUndoPlayerAction(state)) {
     return state;
   }
 
   const lastSnapshot = state.roundHistory[state.roundHistory.length - 1];
   return {
     ...lastSnapshot,
-    playerSlots: lastSnapshot.playerSlots.map((s) => ({ ...s })),
-    enemySlots: lastSnapshot.enemySlots.map((s) => ({ ...s })),
+    playerSlots: lastSnapshot.playerSlots.map(cloneBattleSlot),
+    enemySlots: lastSnapshot.enemySlots.map(cloneBattleSlot),
     combatLog: [...lastSnapshot.combatLog],
     events: lastSnapshot.events ? lastSnapshot.events.map((e) => ({ ...e })) : [],
     roundHistory: state.roundHistory.slice(0, -1),
@@ -911,7 +1196,7 @@ function computeAttackDamage(
   if (attackerCard.ability?.trigger === 'ON_ATTACK') {
     if (
       attackerCard.ability.effectType === 'EXECUTE_BONUS' &&
-      target.damageTokens > 0
+      target.currentHp < target.baseDef
     ) {
       damage += attackerCard.ability.value;
       triggeredDescriptions.push(
@@ -921,7 +1206,7 @@ function computeAttackDamage(
 
     if (
       attackerCard.ability.effectType === 'PRISTINE_BONUS' &&
-      attacker.damageTokens === 0
+      attacker.currentHp >= attacker.baseDef
     ) {
       damage += attackerCard.ability.value;
       triggeredDescriptions.push(
@@ -964,7 +1249,7 @@ function computeAttackDamage(
 }
 
 /**
- * Applies incoming damage to a target slot, consuming round shieldTokens before accumulating damageTokens.
+ * Applies incoming damage to a target slot, consuming round shieldTokens before reducing currentHp (clamped at 0).
  */
 function applyDamageWithShield(
   slot: BattleSlot,
@@ -973,7 +1258,7 @@ function applyDamageWithShield(
   const absorbed = Math.min(slot.shieldTokens, rawDamage);
   const unblocked = rawDamage - absorbed;
   slot.shieldTokens -= absorbed;
-  slot.damageTokens += unblocked;
+  slot.currentHp = Math.max(0, slot.currentHp - unblocked);
   return { absorbed, unblocked };
 }
 
@@ -1092,13 +1377,13 @@ function resolveSingleAttack(
     amount: damage,
     shieldAbsorbed: absorbed,
     unblockedAmount: unblocked,
-    description: `${attacker.name} attacked ${target.name} for ${damage} damage${shieldSuffix} (Tokens: ${target.damageTokens}/${target.baseDef} DEF).`,
+    description: `${attacker.name} attacked ${target.name} for ${damage} damage${shieldSuffix} (${target.currentHp}/${target.baseDef} HP).`,
   });
 
   const actionLabel =
     attackerSide === 'PLAYER' ? `Action #${attacker.order}` : `Enemy #${attackerIdx + 1}`;
   logs.push(
-    `${actionLabel}: ${attacker.name} hits ${target.name} for ${damage} damage${shieldSuffix} [${target.damageTokens}/${target.baseDef} DEF].`
+    `${actionLabel}: ${attacker.name} hits ${target.name} for ${damage} damage${shieldSuffix} [${target.currentHp}/${target.baseDef} HP].`
   );
 
   if (
@@ -1140,7 +1425,7 @@ function resolveSingleAttack(
 }
 
 /**
- * Checks all living slots for lethal accumulated damage (damageTokens >= baseDef)
+ * Checks all living slots for lethal damage (currentHp <= 0)
  * immediately after an attack and updates UNDERDOG passives for survivors.
  */
 export function applyImmediateKnockouts(state: BattleState): BattleState {
@@ -1153,19 +1438,20 @@ export function applyImmediateKnockouts(state: BattleState): BattleState {
     side: 'PLAYER' | 'ENEMY'
   ): BattleSlot[] =>
     slots.map((slot, idx) => {
-      if (!slot.isKnockedOut && slot.damageTokens >= slot.baseDef) {
+      if (!slot.isKnockedOut && slot.currentHp <= 0) {
         anyKnockedOut = true;
         events.push({
           type: 'KNOCKOUT',
           actorSide: side,
           actorIndex: idx,
-          description: `${slot.name}'s card was destroyed! (Damage ${slot.damageTokens} >= DEF ${slot.baseDef})`,
+          description: `${slot.name}'s card was destroyed! (0/${slot.baseDef} HP)`,
         });
         combatLog.push(
-          `KNOCKOUT: ${slot.name} was knocked out! (${slot.damageTokens}/${slot.baseDef} DEF)`
+          `KNOCKOUT: ${slot.name} was knocked out! (0/${slot.baseDef} HP)`
         );
         return {
           ...slot,
+          currentHp: 0,
           isKnockedOut: true,
           order: null,
           targetIndex: null,

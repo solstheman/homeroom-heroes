@@ -10,6 +10,7 @@ interface TitleScreenProps {
   hasSavedProgress: boolean;
   isMuted: boolean;
   onToggleMute: () => void;
+  onOpenSettings: () => void;
   onContinueRun: () => void;
   onStartNewRun: () => void;
 }
@@ -34,6 +35,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   hasSavedProgress,
   isMuted,
   onToggleMute,
+  onOpenSettings,
   onContinueRun,
   onStartNewRun,
 }) => {
@@ -53,15 +55,29 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
       {/* Top Strip */}
       <div className="title-top-bar">
         <span className="title-era-badge">📓 4-STAGE SCHOOLYARD GAUNTLET</span>
-        <button
-          type="button"
-          className={`hud-btn ${!isMuted ? 'active' : ''}`}
-          onClick={onToggleMute}
-          title={isMuted ? 'Sound Off (Tap to Unmute)' : 'Sound On'}
-          aria-label="Toggle Sound"
-        >
-          {isMuted ? '🔇' : '🔊'}
-        </button>
+        <div className="title-top-actions">
+          <button
+            type="button"
+            className="hud-btn"
+            onClick={() => {
+              soundFx.playTap();
+              onOpenSettings();
+            }}
+            title="Settings"
+            aria-label="Open Settings"
+          >
+            ⚙️
+          </button>
+          <button
+            type="button"
+            className={`hud-btn ${!isMuted ? 'active' : ''}`}
+            onClick={onToggleMute}
+            title={isMuted ? 'Sound Off (Tap to Unmute)' : 'Sound On'}
+            aria-label="Toggle Sound"
+          >
+            {isMuted ? '🔇' : '🔊'}
+          </button>
+        </div>
       </div>
 
       {/* Hero Logo Lockup */}
@@ -116,7 +132,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   className="kid-avatar title-hero-avatar"
                 />
                 <div className="title-hero-name">{hero.name}</div>
-                <div className="title-hero-def">🛡️ {hero.baseDef} DEF</div>
+                <div className="title-hero-def">❤️ {hero.baseDef} DEF</div>
               </button>
             );
           })}

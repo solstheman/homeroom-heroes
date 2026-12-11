@@ -7,7 +7,12 @@ import {
   getSlotMotionTransition,
 } from '../models/combatFeedback';
 import { getCardById, HERO_CATALOG, isShieldCard } from '../data/catalogs';
-import { getEnemyIntentInfo, EnemyIntentInfo } from '../engine/battleEngine';
+import {
+  getEnemyIntentInfo,
+  getEnemyTargetBonusPreview,
+  EnemyIntentInfo,
+  EnemyTargetBonusPreview,
+} from '../engine/battleEngine';
 import { soundFx } from '../engine/audio';
 import { useLongPress } from '../hooks/useLongPress';
 import { SlotCombatEffects } from './SlotCombatEffects';
@@ -16,6 +21,7 @@ interface EnemySlotCardProps {
   slot: BattleSlot;
   index: number;
   intentInfo: EnemyIntentInfo | null;
+  targetBonus: EnemyTargetBonusPreview | null;
   playerSlots: BattleSlot[];
   enemySlots: BattleSlot[];
   isInspected: boolean;
@@ -32,6 +38,7 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
   slot,
   index,
   intentInfo,
+  targetBonus,
   playerSlots,
   enemySlots,
   isInspected,
@@ -45,7 +52,7 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
 }) => {
   const card = getCardById(slot.cardId);
   const shieldCard = isShieldCard(card);
-  const avatarBg = '#8b5cf6';
+  const avatarBg = '#7838c9';
   const isBuffed = !shieldCard && slot.currentAtk > card.baseAtk;
   const isDebuffed = !shieldCard && slot.currentAtk < card.baseAtk;
 
@@ -62,7 +69,7 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
   const isShieldIntent = intentInfo?.intentKind === 'SHIELD';
   const targetSlot =
     intentInfo?.effectiveTargetIndex !== null &&
-    intentInfo?.effectiveTargetIndex !== undefined
+      intentInfo?.effectiveTargetIndex !== undefined
       ? isShieldIntent
         ? enemySlots[intentInfo.effectiveTargetIndex]
         : playerSlots[intentInfo.effectiveTargetIndex]
@@ -71,11 +78,11 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
     !isShieldIntent && targetSlot
       ? HERO_CATALOG.find((h) => h.id === targetSlot.kidId)
       : null;
-  const targetColor = isShieldIntent ? '#22d3ee' : targetHero?.color || '#fda4af';
+  const targetColor = isShieldIntent ? '#0e7c99' : targetHero?.color || '#d9383a';
 
   const buffTargetName =
     intentInfo?.buffTargetIndex !== null &&
-    intentInfo?.buffTargetIndex !== undefined
+      intentInfo?.buffTargetIndex !== undefined
       ? enemySlots[intentInfo.buffTargetIndex]?.name
       : null;
 
@@ -99,32 +106,38 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
   const inspectedBorderStyle =
     isInspected && !slot.isKnockedOut && targetSlot
       ? {
-          borderColor: targetColor,
-          boxShadow: `0 0 0 1px ${targetColor}, 0 4px 14px ${targetColor}4d`,
-        }
+        outline: `3px solid ${targetColor}`,
+        outlineOffset: '1px',
+      }
       : isShieldTarget && !slot.isKnockedOut
-      ? {
-          borderColor: '#22d3ee',
-          boxShadow: '0 0 0 1px #22d3ee, 0 4px 14px rgba(34, 211, 238, 0.35)',
+        ? {
+          outline: '3px solid #0e95b5',
+          outlineOffset: '1px',
         }
-      : undefined;
+        : undefined;
+
+  const isBonusTarget =
+    hasSelectedAttacker && Boolean(targetBonus) && !slot.isKnockedOut;
+  const bonusLabel = targetBonus
+    ? targetBonus.badges.map((b) => b.label).join(' • ')
+    : null;
 
   return (
     <motion.div
       id={`enemy-slot-${index}`}
-      className={`slot-card enemy-card ${slot.isKnockedOut ? 'knocked-out' : ''} ${
-        isInspected && !slot.isKnockedOut ? 'inspected-enemy' : ''
-      } ${
-        hasSelectedAttacker && !slot.isKnockedOut ? 'attackable-enemy' : ''
-      } ${slot.hasTaunt ? 'has-taunt' : ''} ${isLunging ? 'lunging-card' : ''}`}
+      className={`slot-card enemy-card ${slot.isKnockedOut ? 'knocked-out' : ''} ${isInspected && !slot.isKnockedOut ? 'inspected-enemy' : ''
+        } ${hasSelectedAttacker && !slot.isKnockedOut ? 'attackable-enemy' : ''
+        } ${isBonusTarget ? 'bonus-target-enemy' : ''} ${slot.hasTaunt ? 'has-taunt' : ''} ${isLunging ? 'lunging-card' : ''}`}
       style={inspectedBorderStyle}
       animate={getSlotMotionAnimate(isLunging, isHit, false)}
       transition={getSlotMotionTransition(isHit)}
       {...longPressHandlers}
       title={
-        hasSelectedAttacker
-          ? 'Tap to attack • Long-press for details'
-          : 'Tap to toggle intent • Long-press for details'
+        isBonusTarget && bonusLabel
+          ? `Bonus target (${bonusLabel}) • Tap to attack • Long-press for details`
+          : hasSelectedAttacker
+            ? 'Tap to attack • Long-press for details'
+            : 'Tap to toggle intent • Long-press for details'
       }
     >
       <SlotCombatEffects
@@ -132,6 +145,10 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
         isKnockedOut={slot.isKnockedOut}
         callouts={cardCallouts}
       />
+
+      {isBonusTarget && bonusLabel && (
+        <span className="bonus-target-pill">✨ {bonusLabel}</span>
+      )}
 
       {slot.hasTaunt && !slot.isKnockedOut && (
         <span className="taunt-pill">TAUNT</span>
@@ -159,9 +176,8 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
           </div>
         ) : (
           <div
-            className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${
-              isDebuffed ? 'is-debuffed' : ''
-            }`}
+            className={`stat-atk ${isBuffed ? 'is-buffed' : ''} ${isDebuffed ? 'is-debuffed' : ''
+              }`}
           >
             <span>⚔️</span>
             <span>{slot.currentAtk}</span>
@@ -176,9 +192,9 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
             </div>
           )}
           <div className="stat-def">
-            <span>🛡️</span>
+            <span>❤️</span>
             <span>
-              {slot.damageTokens}/{slot.baseDef}
+              {slot.currentHp}/{slot.baseDef}
             </span>
           </div>
         </div>
@@ -186,12 +202,12 @@ const EnemySlotCard: React.FC<EnemySlotCardProps> = ({
 
       <div
         className="damage-pip-bar"
-        title={`Damage: ${slot.damageTokens}/${slot.baseDef}`}
+        title={`Health: ${slot.currentHp}/${slot.baseDef}`}
       >
         {Array.from({ length: slot.baseDef }).map((_, pIdx) => (
           <div
             key={pIdx}
-            className={`pip ${pIdx < slot.damageTokens ? 'filled' : 'empty'}`}
+            className={`pip ${pIdx < slot.currentHp ? 'filled' : 'empty'}`}
           />
         ))}
       </div>
@@ -274,6 +290,11 @@ export const EnemySquadColumn: React.FC<EnemySquadColumnProps> = ({
             slot={slot}
             index={idx}
             intentInfo={getEnemyIntentInfo(battle, idx)}
+            targetBonus={
+              hasSelectedAttacker && selectedPlayerKidId
+                ? getEnemyTargetBonusPreview(battle, selectedPlayerKidId, idx)
+                : null
+            }
             playerSlots={battle.playerSlots}
             enemySlots={battle.enemySlots}
             isInspected={inspectedEnemyIndex === idx}
@@ -287,7 +308,6 @@ export const EnemySquadColumn: React.FC<EnemySquadColumnProps> = ({
           />
         ))}
       </div>
-      <div className="squad-footer-spacer" aria-hidden="true" />
     </div>
   );
 };

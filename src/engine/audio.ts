@@ -67,6 +67,31 @@ class SoundManager {
   }
 
   /**
+   * Subtle retro rewind / undo chime
+   */
+  public playUndo(): void {
+    if (this.isMuted) return;
+    const ctx = this.initContext();
+    if (!ctx) return;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(560, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.09);
+
+    gain.gain.setValueAtTime(0.14, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.09);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start();
+    osc.stop(ctx.currentTime + 0.09);
+  }
+
+  /**
    * Order selected chime (pitch ascends with order: 1 = C, 2 = E, 3 = G)
    */
   public playOrderSelect(order: 1 | 2 | 3): void {

@@ -6,7 +6,9 @@ import {
   undoRoundCardSelection,
   confirmRoundCardSelections,
   executePlayerAction,
+  canUndoPlayerAction,
   undoLastPlayerAction,
+  shouldAutoEndPlayerTurn,
   beginEnemyTurn,
   executeSingleEnemyAction,
   finishEnemyTurn,
@@ -74,7 +76,7 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
       expect(slot.drawnCardIds).toHaveLength(2);
       expect(slot.drawnCardIds[0]).not.toBe(slot.drawnCardIds[1]);
       expect(slot.pickedCardId).toBeNull();
-      expect(slot.damageTokens).toBe(0);
+      expect(slot.currentHp).toBe(slot.baseDef);
       expect(slot.isKnockedOut).toBe(false);
     }
 
@@ -187,8 +189,8 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     expect(leoSlot.order).toBe(1);
     expect(leoSlot.currentAtk).toBe(5);
 
-    // Enemy 0 took immediate damage without reducing baseDef
-    expect(afterAction.enemySlots[0].damageTokens).toBe(5);
+    // Enemy 0 took immediate damage reducing currentHp to 0 without changing baseDef
+    expect(afterAction.enemySlots[0].currentHp).toBe(0);
     expect(afterAction.enemySlots[0].baseDef).toBe(targetOriginalDef);
     expect(afterAction.enemySlots[0].isKnockedOut).toBe(true); // Tim has 5 DEF
     expect(afterAction.phase).toBe('PLAYER_TURN');
@@ -211,7 +213,7 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     const samSlot = battle.playerSlots.find((s) => s.kidId === 'sam')!;
     expect(samSlot.order).toBe(2);
     expect(samSlot.currentAtk).toBe(4);
-    expect(battle.enemySlots[1].damageTokens).toBe(5); // Maya (1) + Sam (4)
+    expect(battle.enemySlots[1].currentHp).toBe(1); // Becky (6 HP) - Maya (1) - Sam (4) = 1 HP
   });
 
   it('transfers Rally Shout BUFF_NEXT_ALLY to whichever ally acts next', () => {
@@ -252,15 +254,81 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     const undoneOnce = undoLastPlayerAction(afterTwo);
     expect(undoneOnce.roundHistory).toHaveLength(1);
     expect(undoneOnce.playerActionsTaken).toBe(1);
-    expect(undoneOnce.enemySlots[1].damageTokens).toBe(0);
+    expect(undoneOnce.enemySlots[1].currentHp).toBe(undoneOnce.enemySlots[1].baseDef);
     expect(undoneOnce.playerSlots.find((s) => s.kidId === 'maya')!.hasActed).toBe(false);
 
     const undoneTwice = undoLastPlayerAction(undoneOnce);
     expect(undoneTwice.roundHistory).toHaveLength(0);
     expect(undoneTwice.playerActionsTaken).toBe(0);
-    expect(undoneTwice.enemySlots[0].damageTokens).toBe(0);
+    expect(undoneTwice.enemySlots[0].currentHp).toBe(undoneTwice.enemySlots[0].baseDef);
     expect(undoneTwice.enemySlots[0].isKnockedOut).toBe(false);
     expect(undoneTwice.enemySlots[0].order).toBe(1);
+  });
+
+  it('guards canUndoPlayerAction across phases and restores buffs, debuffs, logs, and action order on undo', () => {
+    const run = createInitialRun();
+    const cardPickBattle = run.activeBattle!;
+    expect(canUndoPlayerAction(cardPickBattle)).toBe(false);
+
+    const initial = enterPlayerTurnWithDefaults(cardPickBattle, {
+      leo: 'rally_shout',
+      maya: 'pocket_sand',
+      sam: 'distraction_glare',
+    });
+    expect(canUndoPlayerAction(initial)).toBe(false);
+    const initialLogLength = initial.combatLog.length;
+    const enemy1OriginalAtk = initial.enemySlots[1].currentAtk;
+
+    // 1. Leo uses Rally Shout (+2 ATK for next ally) on Enemy 0
+    const afterLeo = executePlayerAction(initial, 'leo', 0);
+    expect(canUndoPlayerAction(afterLeo)).toBe(true);
+    expect(afterLeo.pendingPlayerAtkBuff).toBe(2);
+
+    // 2. Maya uses Pocket Sand on Enemy 1 (6 DEF, survives 4 DMG) -> consumes Rally +2 ATK and debuffs Enemy 1 ATK by 2
+    const afterMaya = executePlayerAction(afterLeo, 'maya', 1);
+    expect(afterMaya.roundHistory).toHaveLength(2);
+    expect(afterMaya.pendingPlayerAtkBuff).toBe(0);
+    expect(afterMaya.enemySlots[1].isKnockedOut).toBe(false);
+    expect(afterMaya.enemySlots[1].roundAtkModifier).toBe(-2);
+    expect(afterMaya.enemySlots[1].currentAtk).toBeLessThan(enemy1OriginalAtk);
+
+    // Undo Maya -> Rally buff, Enemy 1 ATK, Maya's acted flag, and combat log are restored
+    const undoneMaya = undoLastPlayerAction(afterMaya);
+    expect(canUndoPlayerAction(undoneMaya)).toBe(true);
+    expect(undoneMaya.roundHistory).toHaveLength(1);
+    expect(undoneMaya.pendingPlayerAtkBuff).toBe(2);
+    expect(undoneMaya.enemySlots[1].roundAtkModifier).toBe(0);
+    expect(undoneMaya.enemySlots[1].currentAtk).toBe(enemy1OriginalAtk);
+    expect(undoneMaya.playerSlots[1].hasActed).toBe(false);
+    expect(undoneMaya.combatLog).toHaveLength(afterLeo.combatLog.length);
+
+    // Re-act with Sam 2nd instead of Maya -> Sam gets ORDER_BONUS (+2) + Rally (+2) = 6 ATK
+    const afterSamSecond = executePlayerAction(undoneMaya, 'sam', 1);
+    expect(afterSamSecond.playerSlots[2].order).toBe(2);
+    expect(afterSamSecond.playerSlots[2].currentAtk).toBe(6);
+    expect(afterSamSecond.pendingPlayerAtkBuff).toBe(0);
+
+    // Undo twice back to start of PLAYER_TURN -> log matches initial, drawPile/discardPile cloned cleanly
+    const backToStart = undoLastPlayerAction(undoLastPlayerAction(afterSamSecond));
+    expect(canUndoPlayerAction(backToStart)).toBe(false);
+    expect(backToStart.combatLog).toHaveLength(initialLogLength);
+    expect(backToStart.playerSlots[0].drawPile).not.toBe(
+      afterLeo.roundHistory[0].playerSlots[0].drawPile
+    );
+
+    // Once ENEMY_TURN begins, roundHistory is cleared and undo is disabled
+    const inEnemyTurn = beginEnemyTurn(afterLeo);
+    expect(canUndoPlayerAction(inEnemyTurn)).toBe(false);
+    expect(undoLastPlayerAction(inEnemyTurn)).toBe(inEnemyTurn);
+
+    // Once battle reaches RESOLUTION with a winner, undo is disabled
+    const wonBattle: BattleState = {
+      ...afterLeo,
+      phase: 'RESOLUTION',
+      winner: 'PLAYER',
+    };
+    expect(canUndoPlayerAction(wonBattle)).toBe(false);
+    expect(undoLastPlayerAction(wonBattle)).toBe(wonBattle);
   });
 
   it('redirects enemy attacks to Taunt cards during executeEnemyTurn and exposes intent', () => {
@@ -284,8 +352,8 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     const nextRound = executeEnemyTurn(battle);
     const mayaAfter = nextRound.playerSlots.find((s) => s.kidId === 'maya')!;
     const leoAfter = nextRound.playerSlots.find((s) => s.kidId === 'leo')!;
-    expect(mayaAfter.damageTokens).toBeGreaterThan(0);
-    expect(leoAfter.damageTokens).toBe(0);
+    expect(mayaAfter.currentHp).toBeLessThan(mayaAfter.baseDef);
+    expect(leoAfter.currentHp).toBe(leoAfter.baseDef);
   });
 
   it('executes enemy turn top-down, cancels KO enemies, and starts Round 2 in CARD_PICK retaining damage', () => {
@@ -309,8 +377,10 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     expect(nextRound.enemySlots[0].isKnockedOut).toBe(true);
     expect(nextRound.playerSlots.every((p) => !p.hasActed)).toBe(true);
     expect(nextRound.playerSlots.every((p) => p.drawnCardIds.length === 2)).toBe(true);
-    // Maya (Taunt) absorbed hits from the surviving enemies and retains tokens in Round 2
-    expect(nextRound.playerSlots[1].damageTokens).toBeGreaterThan(0);
+    // Maya (Taunt) absorbed hits from the surviving enemies and retains missing HP in Round 2
+    expect(nextRound.playerSlots[1].currentHp).toBeLessThan(
+      nextRound.playerSlots[1].baseDef
+    );
   });
 
   it('evaluates VICTORY immediately when all enemies are knocked out', () => {
@@ -318,7 +388,7 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     const battle = enterPlayerTurnWithDefaults(run.activeBattle!);
 
     for (const enemy of battle.enemySlots) {
-      enemy.damageTokens = enemy.baseDef;
+      enemy.currentHp = 0;
     }
 
     const koChecked = applyImmediateKnockouts(battle);
@@ -332,7 +402,7 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     const battle = enterPlayerTurnWithDefaults(run.activeBattle!);
 
     for (const player of battle.playerSlots) {
-      player.damageTokens = player.baseDef;
+      player.currentHp = 0;
     }
 
     const koChecked = applyImmediateKnockouts(battle);
@@ -380,12 +450,12 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
       ),
     };
 
-    // Enemy 0 hits Maya for 2 damage -> completely absorbed by 3 shield (1 shield left, 0 damage tokens)
+    // Enemy 0 hits Maya for 2 damage -> completely absorbed by 3 shield (1 shield left, full HP)
     battle = beginEnemyTurn(battle);
     battle = executeSingleEnemyAction(battle, 0);
     const mayaMidTurn = battle.playerSlots.find((s) => s.kidId === 'maya')!;
     expect(mayaMidTurn.shieldTokens).toBe(1);
-    expect(mayaMidTurn.damageTokens).toBe(0);
+    expect(mayaMidTurn.currentHp).toBe(mayaMidTurn.baseDef);
 
     // Remaining shield resets at the end of the round
     const round2 = finishEnemyTurn(battle);
@@ -435,10 +505,10 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     expect(battle.pendingPlayerAtkBuff).toBe(0);
     expect(battle.playerSlots[0].shieldTokens).toBe(3);
 
-    // Enemy 1 (Becky) hits Leo (who has 3 shield) -> shield absorbs damage before damageTokens
+    // Enemy 1 (Becky) hits Leo (who has 3 shield) -> shield absorbs damage before currentHp
     battle = beginEnemyTurn(battle);
     battle = executeSingleEnemyAction(battle, 1);
-    expect(battle.playerSlots[0].damageTokens).toBe(0);
+    expect(battle.playerSlots[0].currentHp).toBe(battle.playerSlots[0].baseDef);
     expect(battle.playerSlots[0].shieldTokens).toBeLessThan(3);
 
     // Next round clears player shields
@@ -476,7 +546,9 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     battle = executePlayerAction(battle, 'leo', shieldedEnemyIdx);
     // Leo deals 5 ATK (3 base + 2 first-in-line) against 3 shield -> 2 unblocked damage
     expect(battle.enemySlots[shieldedEnemyIdx].shieldTokens).toBe(0);
-    expect(battle.enemySlots[shieldedEnemyIdx].damageTokens).toBe(2);
+    expect(battle.enemySlots[shieldedEnemyIdx].currentHp).toBe(
+      battle.enemySlots[shieldedEnemyIdx].baseDef - 2
+    );
 
     // Unused shields on enemies expire when the next ENEMY_TURN begins
     battle = {
@@ -487,6 +559,289 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     };
     const nextEnemyTurn = beginEnemyTurn(battle);
     expect(nextEnemyTurn.enemySlots[0].shieldTokens).toBe(0);
+  });
+
+  it('clamps overkill damage at 0 HP and evaluates PRISTINE_BONUS / EXECUTE_BONUS against currentHp', () => {
+    const run = createInitialRun();
+    let battle = enterPlayerTurnWithDefaults(run.activeBattle!, {
+      leo: 'hallway_tackle', // 4 ATK, EXECUTE_BONUS (+2 if target below full HP)
+      maya: 'binder_bash', // 3 ATK, PRISTINE_BONUS (+2 while at full HP)
+      sam: 'distraction_glare',
+    });
+
+    // Enemy 1 (Becky, 6/6 HP) at full health -> Maya's Binder Bash triggers PRISTINE_BONUS (3 + 2 = 5 -> 1/6 HP)
+    battle = executePlayerAction(battle, 'maya', 1);
+    expect(battle.enemySlots[1].currentHp).toBe(1);
+    expect(battle.enemySlots[1].isKnockedOut).toBe(false);
+
+    // Enemy 1 is now damaged (1/6 HP) -> Leo's Hallway Tackle triggers EXECUTE_BONUS (4 + 2 = 6 overkill -> clamps at 0/6 HP & KO)
+    battle = executePlayerAction(battle, 'leo', 1);
+    expect(battle.enemySlots[1].currentHp).toBe(0);
+    expect(battle.enemySlots[1].isKnockedOut).toBe(true);
+
+    // Undoing Leo and damaging Maya first stops PRISTINE_BONUS on a fresh target
+    const fresh = enterPlayerTurnWithDefaults(createInitialRun().activeBattle!, {
+      leo: 'hallway_tackle',
+      maya: 'binder_bash',
+      sam: 'distraction_glare',
+    });
+    // Leo attacks full-health Becky (6/6) -> no EXECUTE_BONUS -> deals 4 (2/6 HP)
+    const afterFullTargetHit = executePlayerAction(fresh, 'leo', 1);
+    expect(afterFullTargetHit.enemySlots[1].currentHp).toBe(2);
+
+    // Maya below full health (8/9) attacking full-health Becky (6/6) -> no PRISTINE_BONUS -> deals 3 (3/6 HP)
+    const damagedMayaBattle: BattleState = {
+      ...fresh,
+      playerSlots: fresh.playerSlots.map((s) =>
+        s.kidId === 'maya' ? { ...s, currentHp: s.baseDef - 1 } : s
+      ),
+    };
+    const afterDamagedMayaHit = executePlayerAction(damagedMayaBattle, 'maya', 1);
+    expect(afterDamagedMayaHit.enemySlots[1].currentHp).toBe(3);
+  });
+
+  it('does not auto-end turn when autoEndEnabled is false even after all living kids act', () => {
+    const run = createInitialRun();
+    let battle = enterPlayerTurnWithDefaults(run.activeBattle!, {
+      leo: 'quick_jab',
+      maya: 'shield_wall',
+      sam: 'smoke_bomb',
+    });
+
+    battle = executePlayerAction(battle, 'leo', 0);
+    battle = executePlayerAction(battle, 'maya', 1);
+    battle = executePlayerAction(battle, 'sam', 2);
+
+    expect(shouldAutoEndPlayerTurn(battle, false)).toBe(false);
+    expect(battle.phase).toBe('PLAYER_TURN');
+    expect(canUndoPlayerAction(battle)).toBe(true);
+  });
+
+  it('auto-ends turn after the 3rd living kid acts when enabled and advances to Round 2', () => {
+    const run = createInitialRun();
+    let battle = enterPlayerTurnWithDefaults(run.activeBattle!, {
+      leo: 'quick_jab',
+      maya: 'shield_wall',
+      sam: 'smoke_bomb',
+    });
+
+    battle = executePlayerAction(battle, 'leo', 0);
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(false);
+
+    battle = executePlayerAction(battle, 'maya', 1);
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(false);
+
+    battle = executePlayerAction(battle, 'sam', 2);
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(true);
+
+    const nextRound = executeEnemyTurn(battle);
+    expect(nextRound.round).toBe(2);
+    expect(nextRound.phase).toBe('CARD_PICK');
+  });
+
+  it('auto-ends turn when the last living kid uses a shield card on an ally or self', () => {
+    const run = createInitialRun();
+    let allyShieldBattle = enterPlayerTurnWithDefaults(run.activeBattle!, {
+      leo: 'quick_jab',
+      maya: 'lunch_tray_guard',
+      sam: 'smoke_bomb',
+    });
+
+    allyShieldBattle = executePlayerAction(allyShieldBattle, 'leo', 0);
+    allyShieldBattle = executePlayerAction(allyShieldBattle, 'sam', 1);
+    expect(shouldAutoEndPlayerTurn(allyShieldBattle, true)).toBe(false);
+
+    allyShieldBattle = executePlayerAction(allyShieldBattle, 'maya', 0);
+    expect(shouldAutoEndPlayerTurn(allyShieldBattle, true)).toBe(true);
+
+    let selfShieldBattle = enterPlayerTurnWithDefaults(createInitialRun().activeBattle!, {
+      leo: 'quick_jab',
+      maya: 'lunch_tray_guard',
+      sam: 'smoke_bomb',
+    });
+
+    selfShieldBattle = executePlayerAction(selfShieldBattle, 'leo', 0);
+    selfShieldBattle = executePlayerAction(selfShieldBattle, 'sam', 1);
+    selfShieldBattle = executePlayerAction(selfShieldBattle, 'maya', 1);
+    expect(shouldAutoEndPlayerTurn(selfShieldBattle, true)).toBe(true);
+  });
+
+  it('auto-ends turn once remaining living kids act when 1 or 2 kids are already knocked out', () => {
+    const run = createInitialRun();
+    let twoLivingBattle = enterPlayerTurnWithDefaults(run.activeBattle!, {
+      leo: 'quick_jab',
+      maya: 'shield_wall',
+      sam: 'smoke_bomb',
+    });
+    twoLivingBattle = {
+      ...twoLivingBattle,
+      playerSlots: twoLivingBattle.playerSlots.map((s) =>
+        s.kidId === 'sam' ? { ...s, currentHp: 0, isKnockedOut: true } : s
+      ),
+    };
+
+    twoLivingBattle = executePlayerAction(twoLivingBattle, 'leo', 0);
+    expect(shouldAutoEndPlayerTurn(twoLivingBattle, true)).toBe(false);
+
+    twoLivingBattle = executePlayerAction(twoLivingBattle, 'maya', 1);
+    expect(shouldAutoEndPlayerTurn(twoLivingBattle, true)).toBe(true);
+
+    let oneLivingBattle = enterPlayerTurnWithDefaults(createInitialRun().activeBattle!, {
+      leo: 'quick_jab',
+      maya: 'shield_wall',
+      sam: 'smoke_bomb',
+    });
+    oneLivingBattle = {
+      ...oneLivingBattle,
+      playerSlots: oneLivingBattle.playerSlots.map((s) =>
+        s.kidId !== 'leo' ? { ...s, currentHp: 0, isKnockedOut: true } : s
+      ),
+    };
+
+    oneLivingBattle = executePlayerAction(oneLivingBattle, 'leo', 0);
+    expect(shouldAutoEndPlayerTurn(oneLivingBattle, true)).toBe(true);
+  });
+
+  it('does not auto-end turn when the last action wins the battle', () => {
+    const run = createInitialRun();
+    let battle = enterPlayerTurnWithDefaults(run.activeBattle!, {
+      leo: 'strike_vanguard',
+      maya: 'shield_wall',
+      sam: 'smoke_bomb',
+    });
+    battle = {
+      ...battle,
+      enemySlots: battle.enemySlots.map((e, idx) =>
+        idx === 0 ? { ...e, currentHp: 1 } : { ...e, currentHp: 0, isKnockedOut: true }
+      ),
+      playerSlots: battle.playerSlots.map((p) =>
+        p.kidId === 'leo' ? p : { ...p, hasActed: true, order: 1 }
+      ),
+    };
+
+    battle = executePlayerAction(battle, 'leo', 0);
+    expect(battle.winner).toBe('PLAYER');
+    expect(battle.phase).toBe('RESOLUTION');
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(false);
+  });
+
+  it('handles self-KO via REVENGE for defeat, remaining un-acted allies, and all-acted allies', () => {
+    const makeRevengeEnemy = (battle: BattleState): BattleState => ({
+      ...battle,
+      enemySlots: battle.enemySlots.map((e, idx) =>
+        idx === 0 ? { ...e, cardId: 'counter_stance', currentHp: 10, baseDef: 10 } : e
+      ),
+    });
+
+    let defeatBattle = makeRevengeEnemy(
+      enterPlayerTurnWithDefaults(createInitialRun().activeBattle!, {
+        leo: 'quick_jab',
+        maya: 'shield_wall',
+        sam: 'smoke_bomb',
+      })
+    );
+    defeatBattle = {
+      ...defeatBattle,
+      playerSlots: defeatBattle.playerSlots.map((p) =>
+        p.kidId === 'leo'
+          ? { ...p, currentHp: 1 }
+          : { ...p, currentHp: 0, isKnockedOut: true }
+      ),
+    };
+    defeatBattle = executePlayerAction(defeatBattle, 'leo', 0);
+    expect(defeatBattle.winner).toBe('ENEMY');
+    expect(shouldAutoEndPlayerTurn(defeatBattle, true)).toBe(false);
+
+    let unactedAllyBattle = makeRevengeEnemy(
+      enterPlayerTurnWithDefaults(createInitialRun().activeBattle!, {
+        leo: 'quick_jab',
+        maya: 'shield_wall',
+        sam: 'smoke_bomb',
+      })
+    );
+    unactedAllyBattle = {
+      ...unactedAllyBattle,
+      playerSlots: unactedAllyBattle.playerSlots.map((p) =>
+        p.kidId === 'leo'
+          ? { ...p, hasActed: true, order: 1 }
+          : p.kidId === 'maya'
+            ? { ...p, currentHp: 1 }
+            : p
+      ),
+    };
+    unactedAllyBattle = executePlayerAction(unactedAllyBattle, 'maya', 0);
+    expect(unactedAllyBattle.playerSlots[1].isKnockedOut).toBe(true);
+    expect(unactedAllyBattle.winner).toBeNull();
+    expect(shouldAutoEndPlayerTurn(unactedAllyBattle, true)).toBe(false);
+
+    let allActedAfterSelfKoBattle = makeRevengeEnemy(
+      enterPlayerTurnWithDefaults(createInitialRun().activeBattle!, {
+        leo: 'quick_jab',
+        maya: 'shield_wall',
+        sam: 'smoke_bomb',
+      })
+    );
+    allActedAfterSelfKoBattle = {
+      ...allActedAfterSelfKoBattle,
+      playerSlots: allActedAfterSelfKoBattle.playerSlots.map((p) =>
+        p.kidId === 'leo'
+          ? { ...p, hasActed: true, order: 1 }
+          : p.kidId === 'maya'
+            ? { ...p, currentHp: 0, isKnockedOut: true }
+            : { ...p, currentHp: 1 }
+      ),
+    };
+    allActedAfterSelfKoBattle = executePlayerAction(allActedAfterSelfKoBattle, 'sam', 0);
+    expect(allActedAfterSelfKoBattle.playerSlots[2].isKnockedOut).toBe(true);
+    expect(allActedAfterSelfKoBattle.winner).toBeNull();
+    expect(shouldAutoEndPlayerTurn(allActedAfterSelfKoBattle, true)).toBe(true);
+  });
+
+  it('returns false outside PLAYER_TURN and when zero living players exist', () => {
+    const cardPickBattle = createInitialRun().activeBattle!;
+    expect(shouldAutoEndPlayerTurn(cardPickBattle, true)).toBe(false);
+
+    const playerTurnBattle = enterPlayerTurnWithDefaults(cardPickBattle);
+    const enemyTurnBattle = beginEnemyTurn(playerTurnBattle);
+    expect(shouldAutoEndPlayerTurn(enemyTurnBattle, true)).toBe(false);
+
+    const resolutionBattle: BattleState = {
+      ...playerTurnBattle,
+      phase: 'RESOLUTION',
+      winner: 'PLAYER',
+    };
+    expect(shouldAutoEndPlayerTurn(resolutionBattle, true)).toBe(false);
+
+    const zeroLivingBattle: BattleState = {
+      ...playerTurnBattle,
+      playerSlots: playerTurnBattle.playerSlots.map((p) => ({
+        ...p,
+        currentHp: 0,
+        isKnockedOut: true,
+      })),
+    };
+    expect(shouldAutoEndPlayerTurn(zeroLivingBattle, true)).toBe(false);
+  });
+
+  it('stays false across undo before the last action and triggers once all living kids act', () => {
+    let battle = enterPlayerTurnWithDefaults(createInitialRun().activeBattle!, {
+      leo: 'quick_jab',
+      maya: 'shield_wall',
+      sam: 'smoke_bomb',
+    });
+
+    battle = executePlayerAction(battle, 'leo', 0);
+    battle = executePlayerAction(battle, 'maya', 1);
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(false);
+
+    battle = undoLastPlayerAction(battle);
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(false);
+
+    battle = executePlayerAction(battle, 'sam', 2);
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(false);
+
+    battle = executePlayerAction(battle, 'maya', 1);
+    expect(shouldAutoEndPlayerTurn(battle, true)).toBe(true);
   });
 });
 
@@ -573,11 +928,13 @@ describe('Homeroom Heroes — Portable Run State & Gauntlet Manager', () => {
     expect(nextRun.activeBattle!.playerSlots[0].cardId).toBe(pickedId);
 
     // Simulate damage then retry current stage without resetting stage index or drafted decks
-    nextRun.activeBattle!.playerSlots[0].damageTokens = 4;
+    nextRun.activeBattle!.playerSlots[0].currentHp = 4;
     const retried = retryCurrentEncounter(nextRun);
     expect(retried.currentEncounterIndex).toBe(1);
     expect(retried.activeBattle!.round).toBe(1);
-    expect(retried.activeBattle!.playerSlots[0].damageTokens).toBe(0);
+    expect(retried.activeBattle!.playerSlots[0].currentHp).toBe(
+      retried.activeBattle!.playerSlots[0].baseDef
+    );
     expect(retried.squad[0].activeCardId).toBe(pickedId);
   });
 });

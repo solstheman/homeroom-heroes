@@ -71,7 +71,7 @@ stateDiagram-v2
     
     state EnemyTurn {
         TopDownStrikes: Surviving enemies execute committed actions top-down (0 -> 1 -> 2)
-        ImmediateKO: Any unit with damageTokens >= baseDef is knocked out immediately
+        ImmediateKO: Any unit reaching 0 HP (currentHp <= 0) is knocked out immediately
     }
 
     EnemyTurn --> ResolutionCheck
@@ -96,12 +96,12 @@ stateDiagram-v2
   - Each hero brings a **6-card deck** into battle.
   - At the start of every round (`CARD_PICK`), each living kid draws **2 cards** from their remaining `drawPile` (parameterized via `DEFAULT_ROUND_CARD_CHOICES` for future flexibility).
   - Each round's used card is discarded into `discardPile` when the round begins. When `drawPile` has fewer cards than needed for the draw, remaining cards are kept and `discardPile` is shuffled to supply the rest and replenish `drawPile`.
-- **Intrinsic Unit Defense & Damage Accumulation**:
-  - **Defense (`baseDef`)** is intrinsic to each hero (`heroes.json`) and enemy (`encounters.json`), rather than tied to cards (e.g., Leo 8, Maya 9, Sam 7).
-  - Damage taken does **not** reduce `baseDef`. Instead, units accumulate **Damage Tokens / Pips** across rounds.
-  - **Round Shields (Engine-Ready)**: `BattleSlot.shieldTokens` and `applyDamageWithShield` absorb incoming damage before `damageTokens` and expire at round end; card `shield` values are currently omitted from `cards.json` pending future balance tuning.
+- **Intrinsic Unit Health & Damage**:
+  - **Max Health (`baseDef`)** is intrinsic to each hero (`heroes.json`) and enemy (`encounters.json`), rather than tied to cards (e.g., Leo 8, Maya 9, Sam 7).
+  - Units start battles at full health (`currentHp === baseDef`, e.g., `8/8`) and lose health down to `0` across rounds as they take unblocked damage.
+  - **Round Shields**: `BattleSlot.shieldTokens` and `applyDamageWithShield` absorb incoming damage before `currentHp` and expire at round end.
 - **Immediate Destruction & Knockout**:
-  - Immediately after any attack (including `REVENGE` counter damage), if `damageTokens >= baseDef`, that character is knocked out for the remainder of the battle (canceling pending enemy turn actions and immediately evaluating Victory/Defeat).
+  - Immediately after any attack (including `REVENGE` counter damage), if `currentHp <= 0`, that character is knocked out (`0/8`) for the remainder of the battle (canceling pending enemy turn actions and immediately evaluating Victory/Defeat).
 
 ### B. Immediate Action Execution & Top-Down Enemy Intents
 1. **Card Selection Phase (`CARD_PICK`)**:
@@ -115,7 +115,7 @@ stateDiagram-v2
    - Requires explicitly pressing **`END TURN`** (placed below the player squad) before enemies act.
 3. **Enemy Turn (`ENEMY_TURN`)**:
    - Surviving enemies execute their committed actions sequentially in top-down slot order (`0 → 1 → 2`), with each strike choreographed one by one.
-   - After surviving enemies finish, surviving heroes retain accumulated damage tokens and transition to the next round's `CARD_PICK`.
+   - After surviving enemies finish, surviving heroes retain remaining health (`currentHp`) and transition to the next round's `CARD_PICK`.
 
 ### C. Clean Card Ability Design & Shared Card Language
 - **Single Ability Principle**: Standard cards have **at most 1 focused ability** to keep combat fast and readable.
@@ -148,8 +148,8 @@ The entire game state is 100% JSON-serializable, portable, and easily saved/rest
         "kidId": "leo",
         "cardId": "strike_vanguard",
         "baseDef": 8,
+        "currentHp": 5,
         "shieldTokens": 0,
-        "damageTokens": 3,
         "hasActed": true,
         "isKnockedOut": false,
         "drawPile": ["hallway_tackle", "quick_jab", "pocket_sand", "rally_shout", "monkey_bars_drop"],
@@ -157,7 +157,7 @@ The entire game state is 100% JSON-serializable, portable, and easily saved/rest
       }
     ],
     "enemySlots": [],
-    "combatLog": ["Action #1: Leo hits Monitor Tim for 5 damage [5/5 DEF]."]
+    "combatLog": ["Action #1: Leo hits Monitor Tim for 5 damage [0/5 HP]."]
   }
 }
 ```
@@ -167,11 +167,11 @@ Optimized for single-handed mobile portrait play (390px–430px wide):
 
 - **Top HUD**: Stage badge, encounter title, round counter, turn indicator, live combat log ticker, sound toggle, full log modal, and restart button.
 - **Decluttered Arena**:
-  - **Left Column (Player Squad)**: 3 clean hero cards (`ATK`, `damageTokens/baseDef`, pip bar, `READY` / `SELECTED` / `✓ ACTED` status) with the **`END TURN`** button directly underneath.
+  - **Left Column (Player Squad)**: 3 clean hero cards (`ATK`, `currentHp/baseDef`, pip bar, `READY` / `SELECTED` / `✓ ACTED` status) with the **`END TURN`** button directly underneath.
   - **Center Divider (`24px`)**: Sleek vertical divider and SVG layer for toggled enemy intent / ally-buff arrows.
   - **Right Column (Opponent Squad)**: 3 rival cards with color-coded intent message (`🎯 <Hero> • <X> DMG`) and non-pulsing target highlights when inspected.
 - **Long-Press Detailed Inspector**:
-  - Long-pressing (or right-clicking on desktop) any arena card opens `CardInspectorModal` showing active modifiers, intrinsic DEF vs. damage token pips, ability details, and enemy intent breakdown without cluttering the arena cards.
+  - Long-pressing (or right-clicking on desktop) any arena card opens `CardInspectorModal` showing active modifiers, remaining health pips, ability details, and enemy intent breakdown without cluttering the arena cards.
 
 ### F. Nostalgic 4-Stage Gauntlet & 3×3 Squad Booster Packs
 - **Gauntlet Encounters**:
@@ -238,7 +238,12 @@ This section collects potential mechanics and tuning ideas for consideration:
 
 ## 6. Future Work & UI Polish TODOs
 
-- [ ] **Undo Button UI**: Surface `undoLastPlayerAction` in the HUD/Arena to step back through player actions within a round.
-- [ ] **Auto-End Turn Setting Toggle**: Add a settings toggle allowing players to optionally skip pressing **End Turn** once all living kids have acted.
-- [ ] **Order / Synergy Bonus Preview Display**: Show a visual indicator on player cards when a conditional bonus (e.g., `ORDER_BONUS` or pending `Rally Shout` buff) is currently possible for the next action.
+- [x] **Undo Button UI**: Surface `undoLastPlayerAction` in the HUD/Arena to step back through player actions within a round.
+- [x] **Auto-End Turn Setting Toggle**: Add a settings toggle allowing players to optionally skip pressing **End Turn** once all living kids have acted.
+- [x] **Order / Synergy Bonus Preview Display**: Show a visual indicator on player cards when a conditional bonus (e.g., `ORDER_BONUS` or pending `Rally Shout` buff) is currently possible for the next action.
 - [ ] **AI Enemy Logic & Move Selection API**: Create an API integration to use AI for enemy logic, targeting, and move selection.
+- [ ] **Player Strategy Synergies**: Create synergies among players' strategies to make combat more tactical and fun.
+- [ ] **Stage & Card-Flow Animations**: Add animations to explain what is happening at each stage (e.g., drawing two cards from a deck before each round, discarding the unchosen card).
+- [ ] **Challenge-Type Card Themes**: Create distinct card themes for each challenge type.
+- [ ] **Themed Teams ("Pokémon Gym" / "Zelda Dungeon" Style)**: Create different themed enemy teams based on Pokémon Gym or Zelda Dungeon archetypes.
+- [ ] **Overworld**: Create an overworld for navigating between challenges and themed areas.
