@@ -1,0 +1,653 @@
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import {
+  CardDefinition,
+  GridPosition,
+  OverworldDirection,
+  OverworldEncounterNode,
+  OverworldMapDefinition,
+  OverworldState,
+  RunStateJSON,
+} from '../models/types';
+import {
+  getCardById,
+  getEncounterById,
+  HERO_CATALOG,
+  OVERWORLD_MAP,
+} from '../data/catalogs';
+import {
+  findPathToTile,
+  getAdjacentEncounterNode,
+  getAreaAtPosition,
+  getDirectionBetween,
+  getNodeAtPosition,
+  getUniqueClearedCount,
+  stepOverworldPlayer,
+} from '../engine/overworldEngine';
+import { soundFx } from '../engine/audio';
+import { KidAvatar } from './KidAvatar';
+import { GameCard } from './GameCard';
+import { CardDetailsModal } from './CardDetailsModal';
+
+interface OverworldScreenProps {
+  run: RunStateJSON;
+  map?: OverworldMapDefinition;
+  isMuted: boolean;
+  onToggleMute: () => void;
+  onOpenSettings: () => void;
+  onUpdateOverworld: (overworld: OverworldState) => void;
+  onStartEncounter: (nodeId: string) => void;
+  onReturnToTitle: () => void;
+}
+
+const FACING_ARROWS: Record<OverworldDirection, string> = {
+  UP: '▲',
+  DOWN: '▼',
+  LEFT: '◀',
+  RIGHT: '▶',
+};
+
+const STEP_INTERVAL_MS = 95;
+
+export const OverworldScreen: React.FC<OverworldScreenProps> = ({
+  run,
+  map = OVERWORLD_MAP,
+  isMuted,
+  onToggleMute,
+  onOpenSettings,
+  onUpdateOverworld,
+  onStartEncounter,
+  onReturnToTitle,
+}) => {
+  const [walkQueue, setWalkQueue] = useState<GridPosition[]>([]);
+  const [pendingTargetNodeId, setPendingTargetNodeId] = useState<string | null>(
+    null
+  );
+  const [isDeckModalOpen, setIsDeckModalOpen] = useState(false);
+  const [activeDeckKidId, setActiveDeckKidId] = useState(
+    run.squad[0]?.kidId || 'leo'
+  );
+  const [inspectedCard, setInspectedCard] = useState<CardDefinition | null>(
+    null
+  );
+
+  const overworldRef = useRef<OverworldState>(run.overworld);
+  overworldRef.current = run.overworld;
+
+  const { playerPosition, playerFacing, defeatedNodeIds, clearCounts } =
+    run.overworld;
+
+  const currentArea = getAreaAtPosition(map, playerPosition);
+  const adjacentNode = getAdjacentEncounterNode(
+    map,
+    playerPosition,
+    playerFacing
+  );
+  const adjacentEncounter = adjacentNode
+    ? getEncounterById(adjacentNode.encounterId)
+    : null;
+  const clearedCount = getUniqueClearedCount(run.overworld);
+
+  const cancelWalk = useCallback(() => {
+    setWalkQueue([]);
+    setPendingTargetNodeId(null);
+  }, []);
+
+  const handleStep = useCallback(
+    (direction: OverworldDirection) => {
+      cancelWalk();
+      const result = stepOverworldPlayer(overworldRef.current, direction, map);
+      if (result.moved) {
+        soundFx.playTap();
+        onUpdateOverworld(result.state);
+      } else if (result.bumpedNode) {
+        soundFx.playCardSnap();
+        onUpdateOverworld(result.state);
+      } else if (result.state.playerFacing !== overworldRef.current.playerFacing) {
+        onUpdateOverworld(result.state);
+      }
+    },
+    [cancelWalk, map, onUpdateOverworld]
+  );
+
+  const handleTileClick = useCallback(
+    (x: number, y: number) => {
+      const targetPos: GridPosition = { x, y };
+      const tappedNode = getNodeAtPosition(map, targetPos);
+      const currentPos = overworldRef.current.playerPosition;
+
+      if (tappedNode) {
+        const isAdjacent =
+          Math.abs(currentPos.x - tappedNode.x) +
+            Math.abs(currentPos.y - tappedNode.y) ===
+          1;
+        const dirToNode = getDirectionBetween(currentPos, targetPos);
+        if (isAdjacent) {
+          cancelWalk();
+          if (dirToNode && overworldRef.current.playerFacing === dirToNode) {
+            soundFx.playBell();
+            onStartEncounter(tappedNode.id);
+            return;
+          }
+          soundFx.playCardSnap();
+          onUpdateOverworld({
+            ...overworldRef.current,
+            playerFacing: dirToNode ?? overworldRef.current.playerFacing,
+          });
+          return;
+        }
+      }
+
+      const path = findPathToTile(map, currentPos, targetPos);
+      if (path.length === 0) {
+        return;
+      }
+
+      soundFx.playTap();
+      setWalkQueue(path);
+      setPendingTargetNodeId(tappedNode ? tappedNode.id : null);
+    },
+    [cancelWalk, map, onStartEncounter, onUpdateOverworld]
+  );
+
+  useEffect(() => {
+    if (walkQueue.length === 0) return;
+
+    const timer = window.setTimeout(() => {
+      const [nextTile, ...rest] = walkQueue;
+      const current = overworldRef.current;
+      const moveDir =
+        getDirectionBetween(current.playerPosition, nextTile) ??
+        current.playerFacing;
+
+      let finalFacing = moveDir;
+      if (rest.length === 0 && pendingTargetNodeId) {
+        const targetNode = map.nodes.find((n) => n.id === pendingTargetNodeId);
+        if (targetNode) {
+          finalFacing =
+            getDirectionBetween(nextTile, {
+              x: targetNode.x,
+              y: targetNode.y,
+            }) ?? moveDir;
+          soundFx.playCardSnap();
+        }
+      }
+
+      onUpdateOverworld({
+        ...current,
+        playerPosition: nextTile,
+        playerFacing: finalFacing,
+      });
+      setWalkQueue(rest);
+      if (rest.length === 0) {
+        setPendingTargetNodeId(null);
+      }
+    }, STEP_INTERVAL_MS);
+
+    return () => window.clearTimeout(timer);
+  }, [walkQueue, pendingTargetNodeId, map, onUpdateOverworld]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isDeckModalOpen || inspectedCard) return;
+
+      const key = e.key.toLowerCase();
+      if (key === 'arrowup' || key === 'w') {
+        e.preventDefault();
+        handleStep('UP');
+      } else if (key === 'arrowdown' || key === 's') {
+        e.preventDefault();
+        handleStep('DOWN');
+      } else if (key === 'arrowleft' || key === 'a') {
+        e.preventDefault();
+        handleStep('LEFT');
+      } else if (key === 'arrowright' || key === 'd') {
+        e.preventDefault();
+        handleStep('RIGHT');
+      } else if ((key === 'enter' || key === ' ') && adjacentNode) {
+        e.preventDefault();
+        cancelWalk();
+        soundFx.playBell();
+        onStartEncounter(adjacentNode.id);
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    isDeckModalOpen,
+    inspectedCard,
+    handleStep,
+    adjacentNode,
+    cancelWalk,
+    onStartEncounter,
+  ]);
+
+  const walkKeys = new Set(walkQueue.map((p) => `${p.x},${p.y}`));
+  const activeDeckMember =
+    run.squad.find((m) => m.kidId === activeDeckKidId) || run.squad[0];
+  const activeDeckHero = HERO_CATALOG.find(
+    (h) => h.id === activeDeckMember?.kidId
+  );
+
+  const renderNodeMarker = (node: OverworldEncounterNode) => {
+    const clears = clearCounts[node.id] ?? 0;
+    const isCleared = defeatedNodeIds.includes(node.id);
+    const isFocused = adjacentNode?.id === node.id;
+
+    return (
+      <div
+        className={`ow-node-sprite ${node.isBoss ? 'is-boss' : ''} ${
+          isCleared ? 'is-cleared' : ''
+        } ${isFocused ? 'is-focused' : ''}`}
+      >
+        <span className="ow-node-icon" aria-hidden="true">
+          {node.icon}
+        </span>
+        {node.isBoss ? (
+          <span className="ow-node-tag boss">BOSS</span>
+        ) : isCleared ? (
+          <span className="ow-node-tag cleared">
+            {clears > 1 ? `✓${clears}` : '✓'}
+          </span>
+        ) : null}
+      </div>
+    );
+  };
+
+  return (
+    <div className="overworld-screen">
+      <header className="top-hud overworld-hud">
+        <div className="hud-primary-row">
+          <div className="hud-encounter-info">
+            <span className="hud-stage-badge">🗺️ CAMPUS</span>
+            <span className="hud-encounter-title">
+              {currentArea ? currentArea.name : map.name}
+            </span>
+          </div>
+
+          <div className="hud-controls">
+            <button
+              type="button"
+              className="hud-btn"
+              onClick={() => {
+                soundFx.playTap();
+                cancelWalk();
+                setIsDeckModalOpen(true);
+              }}
+              title="View Squad Decks"
+              aria-label="View Squad Decks"
+            >
+              🃏
+            </button>
+            <button
+              type="button"
+              className={`hud-btn ${!isMuted ? 'active' : ''}`}
+              onClick={onToggleMute}
+              title={isMuted ? 'Sound Off (Tap to Unmute)' : 'Sound On'}
+              aria-label="Toggle Sound"
+            >
+              {isMuted ? '🔇' : '🔊'}
+            </button>
+            <button
+              type="button"
+              className="hud-btn"
+              onClick={() => {
+                soundFx.playTap();
+                cancelWalk();
+                onOpenSettings();
+              }}
+              title="Settings"
+              aria-label="Open Settings"
+            >
+              ⚙️
+            </button>
+            <button
+              type="button"
+              className="hud-btn"
+              onClick={() => {
+                soundFx.playTap();
+                cancelWalk();
+                onReturnToTitle();
+              }}
+              title="Title Screen"
+              aria-label="Return to Title Screen"
+            >
+              🏠
+            </button>
+          </div>
+        </div>
+
+        <div className="hud-status-row">
+          <div className="hud-round-pill">
+            <span>🏆</span>
+            <span>
+              {clearedCount}/{map.nodes.length} CLEARED
+            </span>
+          </div>
+          <div className="ow-zone-sub">
+            {currentArea ? currentArea.subtitle : 'Free Roam'}
+          </div>
+        </div>
+      </header>
+
+      <div className="overworld-map-stage">
+        <div
+          className="overworld-grid"
+          style={{
+            gridTemplateColumns: `repeat(${map.width}, 1fr)`,
+            gridTemplateRows: `repeat(${map.height}, 1fr)`,
+          }}
+          role="grid"
+          aria-label={`${map.name} overworld map`}
+        >
+          {map.tiles.map((row, y) =>
+            row.map((tileType, x) => {
+              const isPlayer =
+                playerPosition.x === x && playerPosition.y === y;
+              const node = getNodeAtPosition(map, { x, y });
+              const isPathStep = walkKeys.has(`${x},${y}`);
+              const tileLabel = node
+                ? `${node.label} encounter at ${x},${y}`
+                : isPlayer
+                  ? `Player at ${x},${y}`
+                  : `${tileType} tile at ${x},${y}`;
+
+              return (
+                <button
+                  key={`${x}-${y}`}
+                  type="button"
+                  className={`ow-tile tile-${tileType} ${
+                    node ? 'has-node' : ''
+                  } ${isPlayer ? 'has-player' : ''} ${
+                    isPathStep ? 'is-path-step' : ''
+                  }`}
+                  onClick={() => handleTileClick(x, y)}
+                  aria-label={tileLabel}
+                  title={node ? `${node.label} (Tap to walk & battle)` : undefined}
+                >
+                  {isPathStep && !isPlayer && !node && (
+                    <span className="ow-path-dot" aria-hidden="true" />
+                  )}
+
+                  {node && renderNodeMarker(node)}
+
+                  {isPlayer && (
+                    <div className="ow-player-marker">
+                      <KidAvatar
+                        kidId="leo"
+                        name="Squad"
+                        color="#d9383a"
+                        variant="profile"
+                        className="ow-player-avatar"
+                      />
+                      <span
+                        className={`ow-facing-pip dir-${playerFacing.toLowerCase()}`}
+                        aria-hidden="true"
+                      >
+                        {FACING_ARROWS[playerFacing]}
+                      </span>
+                    </div>
+                  )}
+                </button>
+              );
+            })
+          )}
+        </div>
+
+        <div className="ow-legend-strip">
+          {map.nodes.map((node) => {
+            const isCleared = defeatedNodeIds.includes(node.id);
+            const isFocused = adjacentNode?.id === node.id;
+            return (
+              <button
+                key={node.id}
+                type="button"
+                className={`ow-legend-chip ${node.isBoss ? 'is-boss' : ''} ${
+                  isCleared ? 'is-cleared' : ''
+                } ${isFocused ? 'is-focused' : ''}`}
+                onClick={() => handleTileClick(node.x, node.y)}
+              >
+                <span>{node.icon}</span>
+                <span>{node.label}</span>
+                {isCleared && <span className="ow-legend-check">✓</span>}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <footer className="overworld-controls-dock">
+        <div className="ow-dpad" role="group" aria-label="Directional pad">
+          <div className="ow-dpad-spacer" />
+          <button
+            type="button"
+            className="ow-dpad-btn"
+            onClick={() => handleStep('UP')}
+            aria-label="Move Up"
+          >
+            ▲
+          </button>
+          <div className="ow-dpad-spacer" />
+
+          <button
+            type="button"
+            className="ow-dpad-btn"
+            onClick={() => handleStep('LEFT')}
+            aria-label="Move Left"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            className={`ow-dpad-center ${adjacentNode ? 'can-battle' : ''}`}
+            onClick={() => {
+              if (adjacentNode) {
+                cancelWalk();
+                soundFx.playBell();
+                onStartEncounter(adjacentNode.id);
+              }
+            }}
+            disabled={!adjacentNode}
+            aria-label={
+              adjacentNode
+                ? `Challenge ${adjacentEncounter?.name ?? adjacentNode.label}`
+                : 'D-pad center'
+            }
+          >
+            {adjacentNode ? '⚔️' : '●'}
+          </button>
+          <button
+            type="button"
+            className="ow-dpad-btn"
+            onClick={() => handleStep('RIGHT')}
+            aria-label="Move Right"
+          >
+            ▶
+          </button>
+
+          <div className="ow-dpad-spacer" />
+          <button
+            type="button"
+            className="ow-dpad-btn"
+            onClick={() => handleStep('DOWN')}
+            aria-label="Move Down"
+          >
+            ▼
+          </button>
+          <div className="ow-dpad-spacer" />
+        </div>
+
+        <div className="ow-action-card">
+          {adjacentNode && adjacentEncounter ? (
+            <>
+              <div className="ow-action-header">
+                <span className="ow-action-icon">{adjacentNode.icon}</span>
+                <div className="ow-action-meta">
+                  <div className="ow-action-title">
+                    {adjacentEncounter.name}
+                  </div>
+                  <div className="ow-action-sub">
+                    {adjacentEncounter.subtitle}
+                  </div>
+                </div>
+              </div>
+
+              <div className="ow-action-tags">
+                {adjacentNode.isBoss ? (
+                  <span className="ow-reward-pill boss">
+                    👑 FINAL BOSS • WIN RUN
+                  </span>
+                ) : (
+                  <span className="ow-reward-pill">
+                    🎒 BOOSTER PACK
+                    {(clearCounts[adjacentNode.id] ?? 0) > 0
+                      ? ` • ✓×${clearCounts[adjacentNode.id]}`
+                      : ''}
+                  </span>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className={`ow-battle-btn ${
+                  adjacentNode.isBoss ? 'is-boss' : ''
+                }`}
+                onClick={() => {
+                  cancelWalk();
+                  soundFx.playBell();
+                  onStartEncounter(adjacentNode.id);
+                }}
+              >
+                ⚔️ BATTLE {adjacentNode.label.toUpperCase()}
+              </button>
+            </>
+          ) : (
+            <>
+              <div className="ow-action-header">
+                <span className="ow-action-icon">🧭</span>
+                <div className="ow-action-meta">
+                  <div className="ow-action-title">
+                    {currentArea ? currentArea.name : map.name}
+                  </div>
+                  <div className="ow-action-sub">
+                    {currentArea ? currentArea.subtitle : 'Explore campus'}
+                  </div>
+                </div>
+              </div>
+
+              <p className="ow-explore-hint">
+                Walk with D-Pad or tap any tile or rival badge to challenge them
+                in any order. Beat the Principal to win!
+              </p>
+            </>
+          )}
+        </div>
+      </footer>
+
+      {isDeckModalOpen && activeDeckMember && (
+        <div
+          className="modal-overlay"
+          onClick={() => setIsDeckModalOpen(false)}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Squad Decks"
+        >
+          <div
+            className="card-inspector-sheet ow-deck-sheet"
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              borderTop: `4px solid ${activeDeckHero?.color || '#3b82f6'}`,
+            }}
+          >
+            <div className="inspector-header">
+              <div className="inspector-title-group">
+                <KidAvatar
+                  kidId={activeDeckMember.kidId}
+                  name={activeDeckMember.name}
+                  color={activeDeckHero?.color || '#3b82f6'}
+                  className="inspector-avatar"
+                />
+                <div>
+                  <div className="inspector-kid-name">Squad Decks</div>
+                  <div className="inspector-kid-sub">
+                    {activeDeckMember.name} • ❤️{' '}
+                    {activeDeckHero?.baseDef ?? activeDeckMember.baseDef ?? 8}{' '}
+                    DEF
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="inspector-close-btn"
+                onClick={() => {
+                  soundFx.playTap();
+                  setIsDeckModalOpen(false);
+                }}
+                aria-label="Close Squad Decks"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="draft-kid-tabs">
+              {run.squad.map((member) => {
+                const hero = HERO_CATALOG.find((h) => h.id === member.kidId);
+                const isActive = member.kidId === activeDeckMember.kidId;
+                return (
+                  <button
+                    key={member.kidId}
+                    type="button"
+                    className={`draft-kid-tab ${isActive ? 'active' : ''}`}
+                    style={{
+                      borderBottomColor: isActive
+                        ? hero?.color || '#f59e0b'
+                        : 'transparent',
+                    }}
+                    onClick={() => {
+                      soundFx.playTap();
+                      setActiveDeckKidId(member.kidId);
+                    }}
+                  >
+                    <span
+                      className="draft-tab-dot"
+                      style={{ backgroundColor: hero?.color || '#3b82f6' }}
+                    />
+                    <span>{member.name}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="ow-deck-grid-wrap">
+              <div className="draft-cards-grid">
+                {activeDeckMember.deck.map((cardId, idx) => {
+                  const card = getCardById(cardId);
+                  return (
+                    <GameCard
+                      key={`${cardId}-${idx}`}
+                      card={card}
+                      compact
+                      fillHeight
+                      onClick={() => {
+                        soundFx.playCardSnap();
+                        setInspectedCard(card);
+                      }}
+                      onInspect={(c) => setInspectedCard(c)}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {inspectedCard && (
+        <CardDetailsModal
+          card={inspectedCard}
+          onClose={() => setInspectedCard(null)}
+        />
+      )}
+    </div>
+  );
+};

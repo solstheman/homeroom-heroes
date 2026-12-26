@@ -10,6 +10,7 @@ interface TopHUDProps {
   onOpenSettings: () => void;
   onOpenLog: () => void;
   onRestart: () => void;
+  onReturnToOverworld?: () => void;
 }
 
 export const TopHUD: React.FC<TopHUDProps> = ({
@@ -20,6 +21,7 @@ export const TopHUD: React.FC<TopHUDProps> = ({
   onOpenSettings,
   onOpenLog,
   onRestart,
+  onReturnToOverworld,
 }) => {
   const phaseLabel =
     battle.phase === 'PLAYER_TURN'
@@ -71,6 +73,22 @@ export const TopHUD: React.FC<TopHUDProps> = ({
           >
             📜
           </button>
+
+          {onReturnToOverworld && (
+            <button
+              className="hud-btn"
+              onClick={() => {
+                soundFx.playTap();
+                if (window.confirm('Leave battle and return to campus?')) {
+                  onReturnToOverworld();
+                }
+              }}
+              title="Return to Campus"
+              aria-label="Return to Campus"
+            >
+              🗺️
+            </button>
+          )}
 
           <button
             className="hud-btn"

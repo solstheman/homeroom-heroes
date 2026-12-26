@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { RunStateJSON } from '../models/types';
-import { ENCOUNTER_CATALOG, HERO_CATALOG } from '../data/catalogs';
+import { ENCOUNTER_CATALOG, HERO_CATALOG, OVERWORLD_MAP } from '../data/catalogs';
 import { soundFx } from '../engine/audio';
 import { KidAvatar } from './KidAvatar';
 
@@ -17,17 +17,18 @@ interface TitleScreenProps {
 
 function getSavedRunSummary(run: RunStateJSON): string {
   if (run.isRunComplete) {
-    return 'All 4 Stages Cleared 🏆';
+    return 'Principal Defeated 🏆';
   }
   if (run.pendingBoosterPack) {
-    const nextEnc = ENCOUNTER_CATALOG[run.currentEncounterIndex + 1];
-    return nextEnc
-      ? `Booster Draft • Up Next: ${nextEnc.name}`
-      : 'Booster Pack Draft';
+    return 'Booster Pack Ready 🎒';
   }
-  const enc = ENCOUNTER_CATALOG[run.currentEncounterIndex] || ENCOUNTER_CATALOG[0];
-  const round = run.activeBattle?.round ?? 1;
-  return `Stage ${enc.stage}: ${enc.name} • Round ${round}`;
+  if (run.activeBattle) {
+    const enc = ENCOUNTER_CATALOG[run.currentEncounterIndex] || ENCOUNTER_CATALOG[0];
+    const round = run.activeBattle.round ?? 1;
+    return `${enc.name} • Round ${round}`;
+  }
+  const cleared = run.overworld?.defeatedNodeIds?.length ?? 0;
+  return `${OVERWORLD_MAP.name} • ${cleared}/${OVERWORLD_MAP.nodes.length} Cleared`;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -54,7 +55,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
       {/* Top Strip */}
       <div className="title-top-bar">
-        <span className="title-era-badge">📓 4-STAGE SCHOOLYARD GAUNTLET</span>
+        <span className="title-era-badge">🗺️ CAMPUS OVERWORLD CARD BATTLER</span>
         <div className="title-top-actions">
           <button
             type="button"

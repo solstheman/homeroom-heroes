@@ -10,7 +10,8 @@ import { CardDetailsModal } from './CardDetailsModal';
 interface PackDraftScreenProps {
   squad: SquadMember[];
   boosterPackIds: Record<string, string[]>;
-  nextEncounter: EncounterDefinition;
+  nextEncounter?: EncounterDefinition;
+  rewardSourceName?: string;
   onCompleteDraft: (picks: DraftPick[]) => void;
   onOpenSettings: () => void;
 }
@@ -27,6 +28,7 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
   squad,
   boosterPackIds,
   nextEncounter,
+  rewardSourceName,
   onCompleteDraft,
   onOpenSettings,
 }) => {
@@ -192,7 +194,9 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
     primaryLabel = 'NEXT →';
     primaryVariant = 'next';
   } else {
-    primaryLabel = `START STAGE ${nextEncounter.stage} →`;
+    primaryLabel = nextEncounter
+      ? `START STAGE ${nextEncounter.stage} →`
+      : '🗺️ RETURN TO CAMPUS →';
     primaryVariant = 'launch';
   }
 
@@ -203,7 +207,11 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
           <span className="hud-stage-badge">Booster Pack</span>
           <div className="title-top-actions">
             <span className="draft-next-stage">
-              Next: Stage {nextEncounter.stage} — {nextEncounter.name}
+              {nextEncounter
+                ? `Next: Stage ${nextEncounter.stage} — ${nextEncounter.name}`
+                : rewardSourceName
+                  ? `Reward: ${rewardSourceName}`
+                  : 'Campus Reward'}
             </span>
             <button
               type="button"

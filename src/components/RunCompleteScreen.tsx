@@ -1,7 +1,12 @@
 import React, { useEffect } from 'react';
 import { motion } from 'framer-motion';
 import { RunStateJSON } from '../models/types';
-import { ENCOUNTER_CATALOG, HERO_CATALOG, getCardById } from '../data/catalogs';
+import {
+  ENCOUNTER_CATALOG,
+  HERO_CATALOG,
+  OVERWORLD_MAP,
+  getCardById,
+} from '../data/catalogs';
 import { soundFx } from '../engine/audio';
 import { KidAvatar } from './KidAvatar';
 
@@ -17,6 +22,9 @@ export const RunCompleteScreen: React.FC<RunCompleteScreenProps> = ({
   useEffect(() => {
     soundFx.playVictory();
   }, []);
+
+  const clearedIds = new Set(run.overworld?.defeatedNodeIds ?? []);
+  const clearCounts = run.overworld?.clearCounts ?? {};
 
   return (
     <div className="victory-celebration-screen">
@@ -34,22 +42,36 @@ export const RunCompleteScreen: React.FC<RunCompleteScreenProps> = ({
           🏆
         </motion.div>
 
-        <span className="hud-stage-badge">ALL 4 STAGES CLEARED</span>
+        <span className="hud-stage-badge">CAMPUS CONQUERED</span>
         <h1 className="celebration-title">HOMEROOM LEGENDS!</h1>
         <p className="celebration-sub">
           You outsmarted Principal Vance &amp; The Administration. Summer recess
           starts early!
         </p>
 
-        {/* Cleared Gauntlet Stages */}
         <div className="celebration-gauntlet-list">
-          {ENCOUNTER_CATALOG.map((enc) => (
-            <div key={enc.id} className="gauntlet-clear-row">
-              <span className="gauntlet-stage-num">Stage {enc.stage}</span>
-              <span className="gauntlet-stage-name">{enc.name}</span>
-              <span className="gauntlet-cleared-check">✓ CLEARED</span>
-            </div>
-          ))}
+          {OVERWORLD_MAP.nodes.map((node) => {
+            const enc =
+              ENCOUNTER_CATALOG.find((e) => e.id === node.encounterId) ||
+              ENCOUNTER_CATALOG[0];
+            const isCleared = clearedIds.has(node.id);
+            const count = clearCounts[node.id] ?? 0;
+            return (
+              <div key={node.id} className="gauntlet-clear-row">
+                <span className="gauntlet-stage-num">
+                  {node.icon} {node.label}
+                </span>
+                <span className="gauntlet-stage-name">{enc.name}</span>
+                <span className="gauntlet-cleared-check">
+                  {isCleared
+                    ? count > 1
+                      ? `✓ ×${count}`
+                      : '✓ CLEARED'
+                    : '—'}
+                </span>
+              </div>
+            );
+          })}
         </div>
 
         {/* Winning Squad Summary */}

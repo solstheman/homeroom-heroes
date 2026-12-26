@@ -14,6 +14,7 @@ interface CardPickScreenProps {
   onUndoKid: (kidId: string) => void;
   onStartRound: () => void;
   onOpenSettings: () => void;
+  onReturnToOverworld?: () => void;
 }
 
 export const CardPickScreen: React.FC<CardPickScreenProps> = ({
@@ -23,6 +24,7 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
   onUndoKid,
   onStartRound,
   onOpenSettings,
+  onReturnToOverworld,
 }) => {
   const [inspectedCard, setInspectedCard] = useState<CardDefinition | null>(
     null
@@ -42,8 +44,22 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
           </div>
           <div className="title-top-actions">
             <span className="card-pick-stage-label">
-              Stage {encounter.stage} • {encounter.name}
+              {encounter.name}
             </span>
+            {onReturnToOverworld && (
+              <button
+                type="button"
+                className="hud-btn"
+                onClick={() => {
+                  soundFx.playTap();
+                  onReturnToOverworld();
+                }}
+                title="Return to Campus"
+                aria-label="Return to Campus"
+              >
+                🗺️
+              </button>
+            )}
             <button
               type="button"
               className="hud-btn"

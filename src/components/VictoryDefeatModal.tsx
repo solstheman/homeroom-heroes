@@ -8,6 +8,7 @@ interface VictoryDefeatModalProps {
   isFinalStage: boolean;
   onAdvance: () => void;
   onRetryEncounter: () => void;
+  onReturnToOverworld?: () => void;
   onRestartRun: () => void;
 }
 
@@ -17,6 +18,7 @@ export const VictoryDefeatModal: React.FC<VictoryDefeatModalProps> = ({
   isFinalStage,
   onAdvance,
   onRetryEncounter,
+  onReturnToOverworld,
   onRestartRun,
 }) => {
   const isVictory = winner === 'PLAYER';
@@ -89,6 +91,17 @@ export const VictoryDefeatModal: React.FC<VictoryDefeatModalProps> = ({
                 >
                   🔄 Retry {encounterName}
                 </button>
+                {onReturnToOverworld && (
+                  <button
+                    className="banner-secondary-btn"
+                    onClick={() => {
+                      soundFx.playTap();
+                      onReturnToOverworld();
+                    }}
+                  >
+                    🗺️ Return to Campus
+                  </button>
+                )}
                 <button
                   className="banner-secondary-btn"
                   onClick={() => {
@@ -96,7 +109,7 @@ export const VictoryDefeatModal: React.FC<VictoryDefeatModalProps> = ({
                     onRestartRun();
                   }}
                 >
-                  🔁 Restart Full Run (Stage 1)
+                  🔁 Restart Full Run
                 </button>
               </>
             )}

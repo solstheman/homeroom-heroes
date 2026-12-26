@@ -2707,3 +2707,460 @@ body {
   white-space: nowrap;
 }
 
+
+.overworld-screen {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-tan);
+  overflow: hidden;
+}
+
+.overworld-hud .ow-zone-sub {
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--hud-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.overworld-map-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 10px;
+  overflow: hidden;
+}
+
+.overworld-grid {
+  width: min(100%, 382px);
+  max-height: calc(100% - 34px);
+  aspect-ratio: 1 / 1;
+  display: grid;
+  border: 3px solid var(--ink);
+  box-shadow: var(--shadow-pixel-lg);
+  background: #222638;
+  overflow: hidden;
+}
+
+.ow-tile {
+  position: relative;
+  border: 1px solid rgba(22, 24, 38, 0.14);
+  padding: 0;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  background: #e5dec3;
+  transition: filter 0.08s ease;
+}
+
+.ow-tile:active {
+  filter: brightness(0.92);
+}
+
+.ow-tile.tile-wall {
+  background: linear-gradient(135deg, #343a54 0%, #252a3f 100%);
+  border-color: #161826;
+  cursor: default;
+}
+
+.ow-tile.tile-hallway {
+  background: #ece4c7;
+  box-shadow: inset 0 0 0 1px rgba(179, 158, 119, 0.35);
+}
+
+.ow-tile.tile-floor {
+  background: #dfd1a7;
+  background-image: repeating-linear-gradient(
+    90deg,
+    rgba(138, 108, 62, 0.12) 0px,
+    rgba(138, 108, 62, 0.12) 4px,
+    transparent 4px,
+    transparent 8px
+  );
+}
+
+.ow-tile.tile-carpet {
+  background: #8f3548;
+  box-shadow: inset 0 0 0 2px rgba(245, 185, 53, 0.28);
+}
+
+.ow-tile.tile-grass {
+  background: #5ca65c;
+  background-image: radial-gradient(
+    rgba(30, 96, 48, 0.35) 1.5px,
+    transparent 1.5px
+  );
+  background-size: 8px 8px;
+}
+
+.ow-tile.tile-courtyard {
+  background: #c8bfa6;
+  box-shadow: inset 0 0 0 1px rgba(96, 89, 73, 0.18);
+}
+
+.ow-tile.tile-door {
+  background: #d8a24a;
+  box-shadow: inset 0 0 0 2px #7a4b15;
+}
+
+.ow-tile.tile-locker {
+  background: linear-gradient(180deg, #4b79b8 0%, #345c94 100%);
+  border-color: #161826;
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  cursor: default;
+}
+
+.ow-tile.tile-desk {
+  background: #b57b3d;
+  border-color: #5b3a17;
+  box-shadow: inset 0 2px 0 rgba(255, 232, 189, 0.4);
+  cursor: default;
+}
+
+.ow-tile.tile-chalkboard {
+  background: #23533a;
+  border-color: #6b4423;
+  box-shadow: inset 0 0 0 2px #8a5a30;
+  cursor: default;
+}
+
+.ow-path-dot {
+  width: 7px;
+  height: 7px;
+  background: var(--gold-bright);
+  border: 1.5px solid var(--ink);
+  pointer-events: none;
+}
+
+.ow-node-sprite {
+  position: relative;
+  width: 88%;
+  height: 88%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-card);
+  border: 2px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+}
+
+.ow-node-sprite.is-boss {
+  background: #fff2c4;
+  border-color: #b53030;
+  box-shadow: 0 0 0 1px var(--ink);
+}
+
+.ow-node-sprite.is-cleared {
+  background: #e5f5ea;
+}
+
+.ow-node-sprite.is-focused {
+  outline: 2.5px solid var(--gold-bright);
+  outline-offset: 1px;
+  transform: scale(1.06);
+  z-index: 4;
+}
+
+.ow-node-icon {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+.ow-node-tag {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  font-family: var(--font-display);
+  font-size: 0.42rem;
+  font-weight: 700;
+  padding: 0 2px;
+  border: 1px solid var(--ink);
+  line-height: 1.1;
+}
+
+.ow-node-tag.boss {
+  background: var(--leo-primary);
+  color: #fff;
+}
+
+.ow-node-tag.cleared {
+  background: var(--safe-pip);
+  color: #fff;
+}
+
+.ow-player-marker {
+  position: relative;
+  width: 90%;
+  height: 90%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 5;
+}
+
+.ow-player-avatar {
+  width: 100% !important;
+  height: 100% !important;
+  border: 2px solid var(--ink) !important;
+  box-shadow: 0 0 0 1.5px var(--gold-bright) !important;
+}
+
+.ow-facing-pip {
+  position: absolute;
+  font-size: 0.48rem;
+  line-height: 1;
+  color: var(--ink);
+  background: var(--gold-bright);
+  border: 1px solid var(--ink);
+  padding: 0 1px;
+  pointer-events: none;
+}
+
+.ow-facing-pip.dir-up {
+  top: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ow-facing-pip.dir-down {
+  bottom: -5px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.ow-facing-pip.dir-left {
+  left: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ow-facing-pip.dir-right {
+  right: -5px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.ow-legend-strip {
+  width: min(100%, 382px);
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+
+.ow-legend-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 4px 3px;
+  font-family: var(--font-display);
+  font-size: 0.5rem;
+  font-weight: 700;
+  background: var(--bg-card);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-pixel-sm);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.ow-legend-chip.is-boss {
+  background: #fff1c2;
+  border-color: var(--leo-primary);
+}
+
+.ow-legend-chip.is-cleared {
+  background: #e1f5e7;
+}
+
+.ow-legend-chip.is-focused {
+  background: var(--gold-bright);
+}
+
+.ow-legend-check {
+  color: var(--safe-pip);
+  font-weight: 800;
+}
+
+.overworld-controls-dock {
+  flex-shrink: 0;
+  display: grid;
+  grid-template-columns: 118px 1fr;
+  gap: 10px;
+  align-items: stretch;
+  padding: 10px 12px 12px 12px;
+  background: var(--bg-surface);
+  border-top: 3px solid var(--ink);
+}
+
+.ow-dpad {
+  display: grid;
+  grid-template-columns: repeat(3, 36px);
+  grid-template-rows: repeat(3, 36px);
+  gap: 3px;
+  align-self: center;
+  justify-self: center;
+}
+
+.ow-dpad-spacer {
+  pointer-events: none;
+}
+
+.ow-dpad-btn,
+.ow-dpad-center {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ow-dpad-btn {
+  background: var(--hud-bg);
+  color: var(--hud-text);
+}
+
+.ow-dpad-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.ow-dpad-center {
+  background: var(--bg-card-alt);
+  color: var(--text-dim);
+  font-size: 0.72rem;
+}
+
+.ow-dpad-center.can-battle {
+  background: var(--gold-bright);
+  color: var(--ink);
+}
+
+.ow-dpad-center:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+
+.ow-action-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  background: var(--bg-card);
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-pixel);
+  min-width: 0;
+}
+
+.ow-action-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.ow-action-icon {
+  font-size: 1.35rem;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.ow-action-meta {
+  min-width: 0;
+}
+
+.ow-action-title {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ow-action-sub {
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ow-action-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.ow-reward-pill {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 0.52rem;
+  font-weight: 700;
+  padding: 2px 5px;
+  background: #e5f5ea;
+  color: #166534;
+  border: 1.5px solid var(--ink);
+}
+
+.ow-reward-pill.boss {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.ow-battle-btn {
+  width: 100%;
+  padding: 8px 8px;
+  font-family: var(--font-display);
+  font-size: 0.64rem;
+  font-weight: 700;
+  background: var(--safe-pip);
+  color: #fff;
+  border: 2px solid var(--ink);
+  box-shadow: var(--shadow-pixel-sm);
+  cursor: pointer;
+}
+
+.ow-battle-btn.is-boss {
+  background: var(--leo-primary);
+}
+
+.ow-battle-btn:active {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+
+.ow-explore-hint {
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.ow-deck-sheet {
+  max-height: 82vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.ow-deck-grid-wrap {
+  padding: 12px;
+  overflow-y: auto;
+}

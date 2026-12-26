@@ -867,7 +867,7 @@ describe('CardPickScreen — SSR Rendering', () => {
     const html = renderScreen(battle, 1);
 
     expect(html).toContain('ROUND 1');
-    expect(html).toContain('Stage 2 • Math Olympians');
+    expect(html).toContain('Math Olympians');
     expect(html).toContain('Tap 1 card per hero • Hold any card for details');
     expect(html).toContain('aria-label="Open Settings"');
     expect(html).toContain('5/8');

@@ -19,6 +19,7 @@ import {
   deserializeRun,
   retryCurrentEncounter,
   serializeRun,
+  startCurrentEncounter,
 } from '../src/engine/runManager';
 import { ENCOUNTER_CATALOG, getCardById } from '../src/data/catalogs';
 import type {
@@ -318,7 +319,7 @@ describe('Persistent shields across rounds', () => {
   });
 
   it('starts new battles and encounter retries with zero shields and preserves shields through serialization', () => {
-    const run = createInitialRun();
+    const run = startCurrentEncounter(createInitialRun());
     let battle = pickAndConfirm(run.activeBattle!, [
       'lunch_tray_guard',
       'whistle_blow',

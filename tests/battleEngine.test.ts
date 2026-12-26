@@ -19,18 +19,23 @@ import {
 } from '../src/engine/battleEngine';
 import type { BattleState } from '../src/models/types';
 import {
-  createInitialRun,
+  createInitialRun as createOverworldRun,
   generateBoosterPack,
   applyDraft,
   enterBoosterDraft,
-  completeDraftAndAdvance,
+  completeDraftAndReturnToOverworld,
   retryCurrentEncounter,
-  advanceToNextEncounter,
+  startCurrentEncounter,
+  startEncounterByNodeId,
   serializeRun,
   deserializeRun,
   setSquadActiveCards,
 } from '../src/engine/runManager';
 import { ENCOUNTER_CATALOG, CARD_CATALOG } from '../src/data/catalogs';
+
+function createInitialRun() {
+  return startCurrentEncounter(createOverworldRun());
+}
 
 function enterPlayerTurnWithDefaults(
   state: BattleState,
@@ -850,7 +855,7 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
   });
 });
 
-describe('Homeroom Heroes — Portable Run State & Gauntlet Manager', () => {
+describe('Homeroom Heroes — Portable Run State & Overworld Manager', () => {
   it('serializes and deserializes the entire run state with 100% integrity', () => {
     const initialRun = createInitialRun();
     const jsonStr = serializeRun(initialRun);
@@ -861,10 +866,11 @@ describe('Homeroom Heroes — Portable Run State & Gauntlet Manager', () => {
     expect(restoredRun.squad).toHaveLength(3);
     expect(restoredRun.activeBattle?.round).toBe(1);
     expect(restoredRun.activeBattle?.playerSlots).toHaveLength(3);
+    expect(restoredRun.overworld).toEqual(initialRun.overworld);
   });
 
   it('generates booster packs and applies draft picks to upgrade decks', () => {
-    const run = createInitialRun();
+    const run = createOverworldRun();
     const booster = generateBoosterPack(run.squad);
 
     expect(booster['leo']).toBeDefined();
@@ -884,34 +890,32 @@ describe('Homeroom Heroes — Portable Run State & Gauntlet Manager', () => {
     expect(leoMember.deck).not.toContain(leoOldCard);
   });
 
-  it('advances through the 4-stage gauntlet up to The Administration', () => {
-    let run = createInitialRun();
-    expect(run.currentEncounterIndex).toBe(0);
-    expect(ENCOUNTER_CATALOG[0].name).toBe('Hallway Patrol');
+  it('launches any campus encounter freely and completes run when Principal is defeated', () => {
+    let run = createOverworldRun();
+    expect(run.activeBattle).toBeNull();
+    expect(run.isRunComplete).toBe(false);
 
-    // Advance Stage 1 -> Stage 2
-    run = advanceToNextEncounter(run);
+    run = startEncounterByNodeId(run, 'node_math_olympians');
     expect(run.currentEncounterIndex).toBe(1);
     expect(ENCOUNTER_CATALOG[1].name).toBe('Math Olympians');
+    expect(run.activeBattle).not.toBeNull();
 
-    // Advance Stage 2 -> Stage 3
-    run = advanceToNextEncounter(run);
-    expect(run.currentEncounterIndex).toBe(2);
-    expect(ENCOUNTER_CATALOG[2].name).toBe('The School Bullies');
+    run = enterBoosterDraft(run);
+    expect(run.overworld.defeatedNodeIds).toContain('node_math_olympians');
+    run = completeDraftAndReturnToOverworld(run, []);
+    expect(run.activeBattle).toBeNull();
 
-    // Advance Stage 3 -> Stage 4 (Boss)
-    run = advanceToNextEncounter(run);
+    run = startEncounterByNodeId(run, 'node_administration');
     expect(run.currentEncounterIndex).toBe(3);
     expect(ENCOUNTER_CATALOG[3].name).toBe('The Administration');
     expect(run.isRunComplete).toBe(false);
 
-    // Defeating final boss completes the run
-    run = advanceToNextEncounter(run);
+    run = enterBoosterDraft(run);
     expect(run.isRunComplete).toBe(true);
   });
 
-  it('persists booster pack draft choices, updates active cards, and retries current stage cleanly', () => {
-    const run = createInitialRun();
+  it('persists booster pack draft choices, returns to overworld, and retries encounters cleanly', () => {
+    const run = startEncounterByNodeId(createOverworldRun(), 'node_hallway_patrol');
     const draftRun = enterBoosterDraft(run);
     expect(draftRun.activeBattle).toBeNull();
     expect(draftRun.pendingBoosterPack).not.toBeNull();
@@ -920,21 +924,22 @@ describe('Homeroom Heroes — Portable Run State & Gauntlet Manager', () => {
 
     const pickedId = draftRun.pendingBoosterPack!['leo'][0];
     const replacedId = draftRun.squad[0].deck[0];
-    const nextRun = completeDraftAndAdvance(
+    const campusRun = completeDraftAndReturnToOverworld(
       draftRun,
       [{ kidId: 'leo', newCardId: pickedId, replacedCardId: replacedId }],
       { leo: pickedId, maya: draftRun.squad[1].deck[1], sam: draftRun.squad[2].deck[0] }
     );
 
-    expect(nextRun.currentEncounterIndex).toBe(1);
-    expect(nextRun.pendingBoosterPack).toBeNull();
-    expect(nextRun.activeBattle).not.toBeNull();
-    expect(nextRun.squad[0].activeCardId).toBe(pickedId);
-    expect(nextRun.activeBattle!.playerSlots[0].cardId).toBe(pickedId);
+    expect(campusRun.pendingBoosterPack).toBeNull();
+    expect(campusRun.activeBattle).toBeNull();
+    expect(campusRun.squad[0].activeCardId).toBe(pickedId);
 
-    // Simulate damage then retry current stage without resetting stage index or drafted decks
-    nextRun.activeBattle!.playerSlots[0].currentHp = 4;
-    const retried = retryCurrentEncounter(nextRun);
+    const nextBattleRun = startEncounterByNodeId(campusRun, 'node_math_olympians');
+    expect(nextBattleRun.currentEncounterIndex).toBe(1);
+    expect(nextBattleRun.activeBattle!.playerSlots[0].cardId).toBe(pickedId);
+
+    nextBattleRun.activeBattle!.playerSlots[0].currentHp = 4;
+    const retried = retryCurrentEncounter(nextBattleRun);
     expect(retried.currentEncounterIndex).toBe(1);
     expect(retried.activeBattle!.round).toBe(1);
     expect(retried.activeBattle!.playerSlots[0].currentHp).toBe(

@@ -135,10 +135,77 @@ export interface Squad {
   allCards: string[];
 }
 
+export type OverworldTileType =
+  | 'floor'
+  | 'wall'
+  | 'hallway'
+  | 'grass'
+  | 'locker'
+  | 'desk'
+  | 'chalkboard'
+  | 'courtyard'
+  | 'carpet'
+  | 'door';
+
+export type OverworldDirection = 'UP' | 'DOWN' | 'LEFT' | 'RIGHT';
+
+export interface GridPosition {
+  x: number;
+  y: number;
+}
+
+export interface OverworldAreaBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+export interface OverworldAreaDefinition {
+  id: string;
+  name: string;
+  subtitle: string;
+  accentColor: string;
+  bounds: OverworldAreaBounds;
+}
+
+export interface OverworldEncounterNode {
+  id: string;
+  encounterId: string;
+  areaId: string;
+  label: string;
+  icon: string;
+  x: number;
+  y: number;
+  isBoss: boolean;
+  repeatable: boolean;
+}
+
+export interface OverworldMapDefinition {
+  id: string;
+  name: string;
+  width: number;
+  height: number;
+  startPosition: GridPosition;
+  tiles: OverworldTileType[][];
+  areas: OverworldAreaDefinition[];
+  nodes: OverworldEncounterNode[];
+}
+
+export interface OverworldState {
+  mapId: string;
+  playerPosition: GridPosition;
+  playerFacing: OverworldDirection;
+  defeatedNodeIds: string[];
+  clearCounts: Record<string, number>;
+  activeEncounterNodeId: string | null;
+}
+
 export interface RunStateJSON {
   runId: string;
   currentEncounterIndex: number;
   squad: SquadMember[];
+  overworld: OverworldState;
   activeBattle: BattleState | null;
   pendingBoosterPack?: Record<string, string[]> | null;
   isRunComplete: boolean;

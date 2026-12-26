@@ -1,14 +1,20 @@
-import { RunStateJSON, SquadMember, CardDefinition, Squad } from '../models/types';
+import {
+  RunStateJSON,
+  SquadMember,
+  CardDefinition,
+  Squad,
+  OverworldState,
+} from '../models/types';
 import {
   HERO_CATALOG,
   ENCOUNTER_CATALOG,
   CARD_CATALOG,
+  getOverworldNodeById,
+  getOverworldNodeByEncounterId,
 } from '../data/catalogs';
 import { initBattle } from './battleEngine';
+import { createInitialOverworldState } from './overworldEngine';
 
-/**
- * Initializes a new run starting with the 3 default heroes and their starter decks.
- */
 export function createInitialRun(): RunStateJSON {
   const squad: SquadMember[] = HERO_CATALOG.map((hero) => ({
     kidId: hero.id,
@@ -18,25 +24,57 @@ export function createInitialRun(): RunStateJSON {
     activeCardId: hero.defaultCardId,
   }));
 
-  const initialRun: RunStateJSON = {
+  const now = new Date().toISOString();
+  return {
     runId: `run_${Date.now()}`,
     currentEncounterIndex: 0,
     squad,
+    overworld: createInitialOverworldState(),
     activeBattle: null,
     pendingBoosterPack: null,
     isRunComplete: false,
     isRunDefeated: false,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString(),
+    createdAt: now,
+    updatedAt: now,
   };
-
-  return startCurrentEncounter(initialRun);
 }
 
-/**
- * Starts the battle for the encounter currently pointed to by `currentEncounterIndex`.
- */
+export function startEncounterByNodeId(
+  run: RunStateJSON,
+  nodeId: string
+): RunStateJSON {
+  const node = getOverworldNodeById(nodeId);
+  const encounterIndex = ENCOUNTER_CATALOG.findIndex(
+    (e) => e.id === node.encounterId
+  );
+  if (encounterIndex === -1) {
+    throw new Error(
+      `Encounter '${node.encounterId}' for node '${nodeId}' not found.`
+    );
+  }
+
+  const encounter = ENCOUNTER_CATALOG[encounterIndex];
+  const battle = initBattle(run.squad, encounter);
+
+  return {
+    ...run,
+    currentEncounterIndex: encounterIndex,
+    overworld: {
+      ...run.overworld,
+      activeEncounterNodeId: node.id,
+    },
+    activeBattle: battle,
+    pendingBoosterPack: null,
+    isRunDefeated: false,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function startCurrentEncounter(run: RunStateJSON): RunStateJSON {
+  if (run.overworld.activeEncounterNodeId) {
+    return startEncounterByNodeId(run, run.overworld.activeEncounterNodeId);
+  }
+
   if (run.currentEncounterIndex >= ENCOUNTER_CATALOG.length) {
     return {
       ...run,
@@ -48,10 +86,15 @@ export function startCurrentEncounter(run: RunStateJSON): RunStateJSON {
   }
 
   const encounter = ENCOUNTER_CATALOG[run.currentEncounterIndex];
+  const matchingNode = getOverworldNodeByEncounterId(encounter.id);
   const battle = initBattle(run.squad, encounter);
 
   return {
     ...run,
+    overworld: {
+      ...run.overworld,
+      activeEncounterNodeId: matchingNode?.id ?? null,
+    },
     activeBattle: battle,
     pendingBoosterPack: null,
     isRunDefeated: false,
@@ -59,9 +102,6 @@ export function startCurrentEncounter(run: RunStateJSON): RunStateJSON {
   };
 }
 
-/**
- * Restarts the current encounter while preserving the squad's drafted decks and active cards.
- */
 export function retryCurrentEncounter(run: RunStateJSON): RunStateJSON {
   return startCurrentEncounter({
     ...run,
@@ -70,10 +110,31 @@ export function retryCurrentEncounter(run: RunStateJSON): RunStateJSON {
   });
 }
 
-/**
- * Generates booster pack card options after an encounter victory.
- * Returns 3 card choices per squad member not currently in the squad's decks.
- */
+export function returnToOverworld(run: RunStateJSON): RunStateJSON {
+  return {
+    ...run,
+    overworld: {
+      ...run.overworld,
+      activeEncounterNodeId: null,
+    },
+    activeBattle: null,
+    pendingBoosterPack: null,
+    isRunDefeated: false,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function updateOverworldState(
+  run: RunStateJSON,
+  overworld: OverworldState
+): RunStateJSON {
+  return {
+    ...run,
+    overworld,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
 export function generateBoosterPack(
   squad: SquadMember[] | Squad
 ): Record<string, CardDefinition[]> {
@@ -101,9 +162,6 @@ export interface DraftPick {
   replacedCardId: string;
 }
 
-/**
- * Applies draft card picks, upgrading each kid's 6-card deck.
- */
 export function applyDraft(
   run: RunStateJSON,
   picks: DraftPick[]
@@ -135,9 +193,6 @@ export function applyDraft(
   };
 }
 
-/**
- * Sets which card each kid deploys into battle.
- */
 export function setSquadActiveCards(
   run: RunStateJSON,
   activeCards: { [kidId: string]: string }
@@ -157,16 +212,39 @@ export function setSquadActiveCards(
   };
 }
 
-/**
- * Transitions from a victorious battle into Booster Pack Draft (stages 1-3)
- * or marks the entire gauntlet run complete after Stage 4 (The Administration).
- */
 export function enterBoosterDraft(run: RunStateJSON): RunStateJSON {
-  const nextIndex = run.currentEncounterIndex + 1;
-  if (nextIndex >= ENCOUNTER_CATALOG.length) {
+  const activeNode = run.overworld.activeEncounterNodeId
+    ? getOverworldNodeById(run.overworld.activeEncounterNodeId)
+    : (() => {
+        const currentEnc = ENCOUNTER_CATALOG[run.currentEncounterIndex];
+        return currentEnc ? getOverworldNodeByEncounterId(currentEnc.id) : null;
+      })();
+
+  const defeatedNodeIds =
+    activeNode && !run.overworld.defeatedNodeIds.includes(activeNode.id)
+      ? [...run.overworld.defeatedNodeIds, activeNode.id]
+      : [...run.overworld.defeatedNodeIds];
+
+  const clearCounts: Record<string, number> = {
+    ...run.overworld.clearCounts,
+  };
+  if (activeNode) {
+    clearCounts[activeNode.id] = (clearCounts[activeNode.id] ?? 0) + 1;
+  }
+
+  const isBossVictory = activeNode
+    ? activeNode.isBoss
+    : run.currentEncounterIndex >= ENCOUNTER_CATALOG.length - 1;
+
+  if (isBossVictory) {
     return {
       ...run,
-      currentEncounterIndex: nextIndex,
+      overworld: {
+        ...run.overworld,
+        defeatedNodeIds,
+        clearCounts,
+        activeEncounterNodeId: null,
+      },
       isRunComplete: true,
       activeBattle: null,
       pendingBoosterPack: null,
@@ -182,17 +260,18 @@ export function enterBoosterDraft(run: RunStateJSON): RunStateJSON {
 
   return {
     ...run,
+    overworld: {
+      ...run.overworld,
+      defeatedNodeIds,
+      clearCounts,
+    },
     activeBattle: null,
     pendingBoosterPack: packIds,
     updatedAt: new Date().toISOString(),
   };
 }
 
-/**
- * Applies booster draft picks + active card selections, clears the draft state,
- * and launches the next encounter in the gauntlet.
- */
-export function completeDraftAndAdvance(
+export function completeDraftAndReturnToOverworld(
   run: RunStateJSON,
   picks: DraftPick[],
   activeCards?: { [kidId: string]: string }
@@ -201,49 +280,31 @@ export function completeDraftAndAdvance(
   const equipped = activeCards
     ? setSquadActiveCards(drafted, activeCards)
     : drafted;
-  return advanceToNextEncounter({
-    ...equipped,
-    pendingBoosterPack: null,
-  });
+  return returnToOverworld(equipped);
 }
 
-/**
- * Advances to the next encounter in the gauntlet.
- */
-export function advanceToNextEncounter(run: RunStateJSON): RunStateJSON {
-  const nextIndex = run.currentEncounterIndex + 1;
-  const isComplete = nextIndex >= ENCOUNTER_CATALOG.length;
-
-  const nextRun: RunStateJSON = {
-    ...run,
-    currentEncounterIndex: nextIndex,
-    isRunComplete: isComplete,
-    activeBattle: null,
-    pendingBoosterPack: null,
-    updatedAt: new Date().toISOString(),
-  };
-
-  if (isComplete) {
-    return nextRun;
-  }
-
-  return startCurrentEncounter(nextRun);
-}
-
-/**
- * Portable JSON Serialization for LocalStorage / Export / Android / Cross-platform.
- */
 export function serializeRun(run: RunStateJSON): string {
   return JSON.stringify(run, null, 2);
 }
 
-/**
- * Portable JSON Deserialization.
- */
 export function deserializeRun(jsonString: string): RunStateJSON {
   const parsed = JSON.parse(jsonString) as RunStateJSON;
   if (!parsed.runId || !Array.isArray(parsed.squad)) {
     throw new Error('Invalid RunStateJSON format.');
   }
-  return parsed;
+  const overworld = parsed.overworld ?? createInitialOverworldState();
+  return {
+    ...parsed,
+    overworld: {
+      ...createInitialOverworldState(),
+      ...overworld,
+      defeatedNodeIds: Array.isArray(overworld.defeatedNodeIds)
+        ? overworld.defeatedNodeIds
+        : [],
+      clearCounts:
+        overworld.clearCounts && typeof overworld.clearCounts === 'object'
+          ? overworld.clearCounts
+          : {},
+    },
+  };
 }

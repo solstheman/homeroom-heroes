@@ -4,13 +4,14 @@ import { describe, it, expect } from 'vitest';
 import {
   createInitialRun,
   startCurrentEncounter,
+  startEncounterByNodeId,
   retryCurrentEncounter,
+  returnToOverworld,
   generateBoosterPack,
   applyDraft,
   setSquadActiveCards,
   enterBoosterDraft,
-  completeDraftAndAdvance,
-  advanceToNextEncounter,
+  completeDraftAndReturnToOverworld,
   serializeRun,
   deserializeRun,
   DraftPick,
@@ -36,7 +37,7 @@ const BOSS_ONLY_CARD_IDS = new Set(
 );
 
 function buildMidTurnRun(): RunStateJSON {
-  const run = createInitialRun();
+  const run = startCurrentEncounter(createInitialRun());
   const battle = run.activeBattle!;
   const preparedSlots = battle.playerSlots.map((slot) => {
     if (slot.kidId === 'leo') {
@@ -99,18 +100,24 @@ describe('createInitialRun', () => {
     }
   });
 
-  it('starts Stage 1 battle immediately in CARD_PICK phase', () => {
+  it('starts on the overworld with no active battle until an encounter is challenged', () => {
     const run = createInitialRun();
 
-    expect(run.activeBattle).not.toBeNull();
-    expect(run.activeBattle!.phase).toBe('CARD_PICK');
-    expect(run.activeBattle!.round).toBe(1);
-    expect(run.activeBattle!.winner).toBeNull();
-    expect(run.activeBattle!.playerSlots).toHaveLength(3);
-    expect(run.activeBattle!.enemySlots).toHaveLength(
+    expect(run.activeBattle).toBeNull();
+    expect(run.overworld.mapId).toBe('westbrook_middle');
+    expect(run.overworld.defeatedNodeIds).toEqual([]);
+    expect(run.overworld.activeEncounterNodeId).toBeNull();
+
+    const started = startCurrentEncounter(run);
+    expect(started.activeBattle).not.toBeNull();
+    expect(started.activeBattle!.phase).toBe('CARD_PICK');
+    expect(started.activeBattle!.round).toBe(1);
+    expect(started.activeBattle!.winner).toBeNull();
+    expect(started.activeBattle!.playerSlots).toHaveLength(3);
+    expect(started.activeBattle!.enemySlots).toHaveLength(
       ENCOUNTER_CATALOG[0].enemies.length
     );
-    expect(run.activeBattle!.enemySlots.map((e) => e.kidId)).toEqual(
+    expect(started.activeBattle!.enemySlots.map((e) => e.kidId)).toEqual(
       ENCOUNTER_CATALOG[0].enemies.map((e) => e.kidId)
     );
   });
@@ -466,25 +473,28 @@ describe('enterBoosterDraft', () => {
     }
   });
 
-  it('marks run complete on Stage 4 (Final Boss), advances index, and clears battle and booster pack', () => {
-    const stage4Run = startCurrentEncounter({
-      ...createInitialRun(),
-      currentEncounterIndex: 3,
-    });
+  it('marks run complete on Final Boss, records clear, and clears battle and booster pack', () => {
+    const stage4Run = startEncounterByNodeId(
+      createInitialRun(),
+      'node_administration'
+    );
     expect(stage4Run.activeBattle).not.toBeNull();
 
     const completed = enterBoosterDraft(stage4Run);
 
     expect(completed.isRunComplete).toBe(true);
-    expect(completed.currentEncounterIndex).toBe(ENCOUNTER_CATALOG.length);
+    expect(completed.overworld.defeatedNodeIds).toContain('node_administration');
+    expect(completed.overworld.clearCounts.node_administration).toBe(1);
     expect(completed.activeBattle).toBeNull();
     expect(completed.pendingBoosterPack).toBeNull();
   });
 });
 
-describe('completeDraftAndAdvance', () => {
-  it('applies picks and optional activeCards, clears pendingBoosterPack, increments stage, and launches battle with upgraded decks', () => {
-    const draftRun = enterBoosterDraft(createInitialRun());
+describe('completeDraftAndReturnToOverworld', () => {
+  it('applies picks and optional activeCards, clears pendingBoosterPack, and returns to overworld with upgraded decks', () => {
+    const draftRun = enterBoosterDraft(
+      startEncounterByNodeId(createInitialRun(), 'node_hallway_patrol')
+    );
     const leoOffer = draftRun.pendingBoosterPack!.leo[0];
     const mayaOffer = draftRun.pendingBoosterPack!.maya[0];
 
@@ -501,15 +511,17 @@ describe('completeDraftAndAdvance', () => {
       },
     ];
 
-    const nextRun = completeDraftAndAdvance(draftRun, picks, {
+    const nextRun = completeDraftAndReturnToOverworld(draftRun, picks, {
       leo: leoOffer,
       sam: 'underdog_spirit',
     });
 
-    expect(nextRun.currentEncounterIndex).toBe(1);
     expect(nextRun.pendingBoosterPack).toBeNull();
     expect(nextRun.isRunComplete).toBe(false);
     expect(nextRun.isRunDefeated).toBe(false);
+    expect(nextRun.activeBattle).toBeNull();
+    expect(nextRun.overworld.activeEncounterNodeId).toBeNull();
+    expect(nextRun.overworld.defeatedNodeIds).toContain('node_hallway_patrol');
 
     const leo = nextRun.squad.find((m) => m.kidId === 'leo')!;
     const maya = nextRun.squad.find((m) => m.kidId === 'maya')!;
@@ -521,36 +533,40 @@ describe('completeDraftAndAdvance', () => {
     expect(maya.deck).not.toContain('focus_lens');
     expect(sam.activeCardId).toBe('underdog_spirit');
 
-    expect(nextRun.activeBattle).not.toBeNull();
-    expect(nextRun.activeBattle!.phase).toBe('CARD_PICK');
-    expect(nextRun.activeBattle!.enemySlots.map((e) => e.kidId)).toEqual(
+    const launched = startEncounterByNodeId(nextRun, 'node_math_olympians');
+    expect(launched.activeBattle).not.toBeNull();
+    expect(launched.activeBattle!.phase).toBe('CARD_PICK');
+    expect(launched.activeBattle!.enemySlots.map((e) => e.kidId)).toEqual(
       ENCOUNTER_CATALOG[1].enemies.map((e) => e.kidId)
     );
-    expect(nextRun.activeBattle!.playerSlots[0].deck).toEqual(leo.deck);
-    expect(nextRun.activeBattle!.playerSlots[1].deck).toEqual(maya.deck);
+    expect(launched.activeBattle!.playerSlots[0].deck).toEqual(leo.deck);
+    expect(launched.activeBattle!.playerSlots[1].deck).toEqual(maya.deck);
   });
 
-  it('advances cleanly when all picks are skipped', () => {
-    const draftRun = enterBoosterDraft(createInitialRun());
+  it('returns to overworld cleanly when all picks are skipped', () => {
+    const draftRun = enterBoosterDraft(
+      startEncounterByNodeId(createInitialRun(), 'node_hallway_patrol')
+    );
     const decksBefore = draftRun.squad.map((m) => [...m.deck]);
 
-    const nextRun = completeDraftAndAdvance(draftRun, []);
+    const nextRun = completeDraftAndReturnToOverworld(draftRun, []);
 
-    expect(nextRun.currentEncounterIndex).toBe(1);
     expect(nextRun.pendingBoosterPack).toBeNull();
     expect(nextRun.isRunComplete).toBe(false);
-    expect(nextRun.activeBattle).not.toBeNull();
+    expect(nextRun.activeBattle).toBeNull();
     expect(nextRun.squad.map((m) => m.deck)).toEqual(decksBefore);
-    expect(nextRun.activeBattle!.enemySlots.map((e) => e.kidId)).toEqual(
-      ENCOUNTER_CATALOG[1].enemies.map((e) => e.kidId)
-    );
   });
 
-  it('progresses cleanly through the entire 4-stage gauntlet to completion', () => {
+  it('progresses cleanly across campus cliques and completes when the boss node is defeated', () => {
+    const cliqueNodes = [
+      'node_hallway_patrol',
+      'node_math_olympians',
+      'node_school_bullies',
+    ];
     let run = createInitialRun();
 
-    for (let stageIdx = 0; stageIdx < ENCOUNTER_CATALOG.length - 1; stageIdx++) {
-      expect(run.currentEncounterIndex).toBe(stageIdx);
+    for (let i = 0; i < cliqueNodes.length; i++) {
+      run = startEncounterByNodeId(run, cliqueNodes[i]);
       expect(run.isRunComplete).toBe(false);
       expect(run.activeBattle).not.toBeNull();
 
@@ -558,29 +574,30 @@ describe('completeDraftAndAdvance', () => {
       expect(drafted.pendingBoosterPack).not.toBeNull();
       const leoCard = drafted.pendingBoosterPack!.leo[0];
 
-      run = completeDraftAndAdvance(drafted, [
+      run = completeDraftAndReturnToOverworld(drafted, [
         {
           kidId: 'leo',
-          replacedCardId: drafted.squad[0].deck[stageIdx],
+          replacedCardId: drafted.squad[0].deck[i],
           newCardId: leoCard,
         },
       ]);
+      expect(run.activeBattle).toBeNull();
     }
 
-    expect(run.currentEncounterIndex).toBe(3);
+    run = startEncounterByNodeId(run, 'node_administration');
     expect(run.activeBattle!.enemySlots.map((e) => e.kidId)).toEqual(
       ENCOUNTER_CATALOG[3].enemies.map((e) => e.kidId)
     );
 
     const finished = enterBoosterDraft(run);
     expect(finished.isRunComplete).toBe(true);
-    expect(finished.currentEncounterIndex).toBe(4);
     expect(finished.activeBattle).toBeNull();
     expect(finished.pendingBoosterPack).toBeNull();
+    expect(finished.overworld.defeatedNodeIds).toHaveLength(4);
   });
 });
 
-describe('startCurrentEncounter, advanceToNextEncounter & retryCurrentEncounter', () => {
+describe('startCurrentEncounter, returnToOverworld & retryCurrentEncounter', () => {
   it('completes the run cleanly when startCurrentEncounter receives an out-of-bounds index', () => {
     const base = createInitialRun();
 
@@ -602,30 +619,27 @@ describe('startCurrentEncounter, advanceToNextEncounter & retryCurrentEncounter'
     expect(farBeyond.pendingBoosterPack).toBeNull();
   });
 
-  it('advanceToNextEncounter increments stage index and marks run complete after final stage', () => {
-    const stage1 = createInitialRun();
-    const stage2 = advanceToNextEncounter(stage1);
-    expect(stage2.currentEncounterIndex).toBe(1);
-    expect(stage2.isRunComplete).toBe(false);
-    expect(stage2.activeBattle).not.toBeNull();
-    expect(stage2.activeBattle!.enemySlots.map((e) => e.kidId)).toEqual(
-      ENCOUNTER_CATALOG[1].enemies.map((e) => e.kidId)
+  it('returnToOverworld exits an active battle while preserving decks and overworld progress', () => {
+    const inBattle = startEncounterByNodeId(
+      createInitialRun(),
+      'node_math_olympians'
     );
+    expect(inBattle.activeBattle).not.toBeNull();
 
-    const afterFinal = advanceToNextEncounter({
-      ...stage2,
-      currentEncounterIndex: ENCOUNTER_CATALOG.length - 1,
-    });
-    expect(afterFinal.currentEncounterIndex).toBe(ENCOUNTER_CATALOG.length);
-    expect(afterFinal.isRunComplete).toBe(true);
-    expect(afterFinal.activeBattle).toBeNull();
-    expect(afterFinal.pendingBoosterPack).toBeNull();
+    const backOnCampus = returnToOverworld(inBattle);
+    expect(backOnCampus.activeBattle).toBeNull();
+    expect(backOnCampus.pendingBoosterPack).toBeNull();
+    expect(backOnCampus.isRunDefeated).toBe(false);
+    expect(backOnCampus.overworld.activeEncounterNodeId).toBeNull();
+    expect(backOnCampus.squad).toEqual(inBattle.squad);
   });
 
-  it('retryCurrentEncounter resets HP, round, and defeat flags while preserving stage index and drafted decks', () => {
-    const draftRun = enterBoosterDraft(createInitialRun());
+  it('retryCurrentEncounter resets HP, round, and defeat flags while preserving active node and drafted decks', () => {
+    const draftRun = enterBoosterDraft(
+      startEncounterByNodeId(createInitialRun(), 'node_hallway_patrol')
+    );
     const leoNewCard = draftRun.pendingBoosterPack!.leo[0];
-    const stage2Run = completeDraftAndAdvance(
+    const campusRun = completeDraftAndReturnToOverworld(
       draftRun,
       [
         {
@@ -636,6 +650,7 @@ describe('startCurrentEncounter, advanceToNextEncounter & retryCurrentEncounter'
       ],
       { leo: leoNewCard }
     );
+    const stage2Run = startEncounterByNodeId(campusRun, 'node_math_olympians');
 
     const defeatedRun: RunStateJSON = {
       ...stage2Run,
@@ -692,12 +707,15 @@ describe('startCurrentEncounter, advanceToNextEncounter & retryCurrentEncounter'
 });
 
 describe('serializeRun & deserializeRun', () => {
-  it('preserves full state integrity across CARD_PICK', () => {
-    const run = createInitialRun();
-    const json = serializeRun(run);
+  it('preserves full state integrity across overworld and CARD_PICK', () => {
+    const campusRun = createInitialRun();
+    expect(deserializeRun(serializeRun(campusRun))).toEqual(campusRun);
+
+    const battleRun = startCurrentEncounter(campusRun);
+    const json = serializeRun(battleRun);
     const restored = deserializeRun(json);
 
-    expect(restored).toEqual(run);
+    expect(restored).toEqual(battleRun);
     expect(restored.activeBattle!.phase).toBe('CARD_PICK');
   });
 

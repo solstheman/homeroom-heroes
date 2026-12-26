@@ -10,8 +10,11 @@ import {
   serializeRun,
   deserializeRun,
   enterBoosterDraft,
-  completeDraftAndAdvance,
+  completeDraftAndReturnToOverworld,
   retryCurrentEncounter,
+  returnToOverworld,
+  startEncounterByNodeId,
+  updateOverworldState,
   DraftPick,
 } from './engine/runManager';
 import {
@@ -32,7 +35,13 @@ import {
   saveSettings,
   updateSettings,
 } from './engine/settings';
-import { ENCOUNTER_CATALOG, getCardById, isShieldCard } from './data/catalogs';
+import {
+  ENCOUNTER_CATALOG,
+  OVERWORLD_MAP,
+  getCardById,
+  getOverworldNodeById,
+  isShieldCard,
+} from './data/catalogs';
 import { soundFx } from './engine/audio';
 import { TopHUD } from './components/TopHUD';
 import { Arena } from './components/Arena';
@@ -44,28 +53,26 @@ import { PackDraftScreen } from './components/PackDraftScreen';
 import { RunCompleteScreen } from './components/RunCompleteScreen';
 import { TitleScreen } from './components/TitleScreen';
 import { SettingsPage } from './components/SettingsPage';
+import { OverworldScreen } from './components/OverworldScreen';
 
-const STORAGE_KEY = 'homeroom_heroes_run_state_v6';
+const STORAGE_KEY = 'homeroom_heroes_run_state_v7';
 
 function hasRunProgress(run: RunStateJSON): boolean {
   if (
     run.isRunComplete ||
     run.isRunDefeated ||
     run.pendingBoosterPack !== null ||
-    run.currentEncounterIndex > 0
+    run.activeBattle !== null
   ) {
     return true;
   }
-  const battle = run.activeBattle;
-  if (!battle) return false;
-  if (
-    battle.round > 1 ||
-    battle.phase !== 'CARD_PICK' ||
-    battle.winner !== null
-  ) {
+  if (run.overworld.defeatedNodeIds.length > 0) {
     return true;
   }
-  return battle.playerSlots.some((s) => s.pickedCardId !== null);
+  return (
+    run.overworld.playerPosition.x !== OVERWORLD_MAP.startPosition.x ||
+    run.overworld.playerPosition.y !== OVERWORLD_MAP.startPosition.y
+  );
 }
 
 function recoverInterruptedEnemyTurn(battle: BattleState): BattleState {
@@ -87,6 +94,9 @@ export default function App() {
       if (saved) {
         const parsed = deserializeRun(saved);
         if (parsed.isRunComplete || parsed.pendingBoosterPack) {
+          return parsed;
+        }
+        if (!parsed.activeBattle && parsed.overworld?.playerPosition) {
           return parsed;
         }
         if (
@@ -587,10 +597,32 @@ export default function App() {
 
   const handleCompleteDraft = (picks: DraftPick[]) => {
     clearCombatChoreography();
-    const nextRun = completeDraftAndAdvance(run, picks);
+    const nextRun = completeDraftAndReturnToOverworld(run, picks);
     setSelectedKidId(null);
     setInspectedEnemyIndex(null);
     setRun(nextRun);
+  };
+
+  const handleStartOverworldEncounter = (nodeId: string) => {
+    clearCombatChoreography();
+    const battleRun = startEncounterByNodeId(run, nodeId);
+    setSelectedKidId(null);
+    setInspectedEnemyIndex(null);
+    setRun(battleRun);
+  };
+
+  const handleReturnToOverworld = () => {
+    clearCombatChoreography();
+    const campusRun = returnToOverworld(run);
+    setSelectedKidId(null);
+    setInspectedEnemyIndex(null);
+    setInspectedSlot(null);
+    setIsLogOpen(false);
+    setRun(campusRun);
+  };
+
+  const handleUpdateOverworld = (nextOverworld: RunStateJSON['overworld']) => {
+    setRun((prev) => updateOverworldState(prev, nextOverworld));
   };
 
   const handleRetryEncounter = () => {
@@ -674,14 +706,12 @@ export default function App() {
   }
 
   if (run.pendingBoosterPack) {
-    const nextEncounter =
-      ENCOUNTER_CATALOG[run.currentEncounterIndex + 1] || ENCOUNTER_CATALOG[0];
     return (
       <div className="device-viewport">
         <PackDraftScreen
           squad={run.squad}
           boosterPackIds={run.pendingBoosterPack}
-          nextEncounter={nextEncounter}
+          rewardSourceName={currentEncounter.name}
           onCompleteDraft={handleCompleteDraft}
           onOpenSettings={handleOpenSettings}
         />
@@ -691,14 +721,26 @@ export default function App() {
 
   if (!battle) {
     return (
-      <div
-        className="device-viewport"
-        style={{ padding: '24px', textAlign: 'center', justifyContent: 'center' }}
-      >
-        <h2>Starting Encounter...</h2>
+      <div className="device-viewport">
+        <OverworldScreen
+          run={run}
+          isMuted={isMuted}
+          onToggleMute={handleToggleMute}
+          onOpenSettings={handleOpenSettings}
+          onUpdateOverworld={handleUpdateOverworld}
+          onStartEncounter={handleStartOverworldEncounter}
+          onReturnToTitle={() => setShowTitleScreen(true)}
+        />
       </div>
     );
   }
+
+  const activeNode = run.overworld.activeEncounterNodeId
+    ? getOverworldNodeById(run.overworld.activeEncounterNodeId)
+    : null;
+  const isBossBattle = activeNode
+    ? activeNode.isBoss
+    : run.currentEncounterIndex >= ENCOUNTER_CATALOG.length - 1;
 
   if (battle.phase === 'CARD_PICK' && !battle.winner) {
     return (
@@ -710,6 +752,7 @@ export default function App() {
           onUndoKid={handleUndoRoundCard}
           onStartRound={handleConfirmRoundCards}
           onOpenSettings={handleOpenSettings}
+          onReturnToOverworld={handleReturnToOverworld}
         />
       </div>
     );
@@ -724,7 +767,8 @@ export default function App() {
         onToggleMute={handleToggleMute}
         onOpenSettings={handleOpenSettings}
         onOpenLog={() => setIsLogOpen(true)}
-        onRestart={handleRestart}
+        onRestart={handleRetryEncounter}
+        onReturnToOverworld={handleReturnToOverworld}
       />
 
       <Arena
@@ -761,9 +805,10 @@ export default function App() {
         <VictoryDefeatModal
           winner={battle.winner}
           encounterName={currentEncounter.name}
-          isFinalStage={run.currentEncounterIndex >= ENCOUNTER_CATALOG.length - 1}
+          isFinalStage={isBossBattle}
           onAdvance={handleAdvanceFromBattle}
           onRetryEncounter={handleRetryEncounter}
+          onReturnToOverworld={handleReturnToOverworld}
           onRestartRun={handleRestart}
         />
       )}

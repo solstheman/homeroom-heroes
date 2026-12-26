@@ -11,7 +11,7 @@ import {
   selectRoundCard,
   undoLastPlayerAction,
 } from '../src/engine/battleEngine';
-import { createInitialRun } from '../src/engine/runManager';
+import { createInitialRun, startCurrentEncounter } from '../src/engine/runManager';
 import { ENCOUNTER_CATALOG } from '../src/data/catalogs';
 import { EMPTY_COMBAT_ANIMATION } from '../src/models/combatFeedback';
 import type { BattleState } from '../src/models/types';
@@ -23,7 +23,7 @@ import { TopHUD } from '../src/components/TopHUD';
 function enterPlayerTurnWithCards(
   overrides: Record<string, string> = {}
 ): BattleState {
-  let battle = createInitialRun().activeBattle!;
+  let battle = startCurrentEncounter(createInitialRun()).activeBattle!;
   battle = {
     ...battle,
     playerSlots: battle.playerSlots.map((slot) => {
@@ -234,7 +234,7 @@ describe('Order & Synergy Bonus Preview — Engine Logic', () => {
   });
 
   it('returns null outside PLAYER_TURN, when winner exists, for unknown/KO/acted kids, and for shield cards', () => {
-    const cardPickBattle = createInitialRun().activeBattle!;
+    const cardPickBattle = startCurrentEncounter(createInitialRun()).activeBattle!;
     expect(getPlayerNextActionPreview(cardPickBattle, 'leo')).toBeNull();
 
     let battle = enterPlayerTurnWithCards({
