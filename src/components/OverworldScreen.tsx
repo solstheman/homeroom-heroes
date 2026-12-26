@@ -407,9 +407,15 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
                 } ${isFocused ? 'is-focused' : ''}`}
                 onClick={() => handleTileClick(node.x, node.y)}
               >
-                <span>{node.icon}</span>
-                <span>{node.label}</span>
-                {isCleared && <span className="ow-legend-check">✓</span>}
+                <span className="ow-legend-icon" aria-hidden="true">
+                  {node.icon}
+                </span>
+                <span className="ow-legend-label">{node.label}</span>
+                {isCleared && (
+                  <span className="ow-legend-check" aria-label="Cleared">
+                    ✓
+                  </span>
+                )}
               </button>
             );
           })}
@@ -572,7 +578,7 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
                   <div className="inspector-kid-sub">
                     {activeDeckMember.name} • ❤️{' '}
                     {activeDeckHero?.baseDef ?? activeDeckMember.baseDef ?? 8}{' '}
-                    DEF
+                    HP
                   </div>
                 </div>
               </div>

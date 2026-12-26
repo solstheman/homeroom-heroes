@@ -34,7 +34,9 @@ export const TopHUD: React.FC<TopHUDProps> = ({
     <header className="top-hud">
       <div className="hud-primary-row">
         <div className="hud-encounter-info">
-          <span className="hud-stage-badge">Stage {encounter.stage}</span>
+          {encounter.stage === 4 && (
+            <span className="hud-stage-badge">👑 BOSS</span>
+          )}
           <span className="hud-encounter-title">{encounter.name}</span>
         </div>
 

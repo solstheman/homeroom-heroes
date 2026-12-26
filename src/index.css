@@ -169,7 +169,7 @@ body {
 .hud-controls {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -178,15 +178,15 @@ body {
   border: 2px solid var(--ink);
   box-shadow: 2px 2px 0 var(--ink);
   color: var(--ink);
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   border-radius: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: transform 0.06s steps(2);
-  font-size: 0.9rem;
+  font-size: 0.86rem;
 }
 
 .hud-btn:hover {
@@ -476,8 +476,14 @@ body {
 .slot-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
+}
+
+.enemy-card .kid-avatar {
+  width: 34px;
+  height: 34px;
+  font-size: 0.92rem;
 }
 
 .kid-avatar {
@@ -535,8 +541,9 @@ body {
 
 .slot-kid-name {
   font-family: var(--font-display);
-  font-size: 0.78rem;
+  font-size: 0.7rem;
   font-weight: 700;
+  letter-spacing: -0.02em;
   color: var(--ink);
   white-space: nowrap;
   overflow: hidden;
@@ -546,7 +553,7 @@ body {
 
 .slot-card-name {
   font-family: var(--font-mono);
-  font-size: 0.68rem;
+  font-size: 0.64rem;
   font-weight: 700;
   color: var(--text-muted);
   white-space: nowrap;
@@ -1894,6 +1901,21 @@ body {
   font-size: 0.74rem;
 }
 
+.game-card-desc {
+  width: 100%;
+  font-family: var(--font-body);
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.28;
+  color: var(--text-muted);
+  text-align: left;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin-top: 2px;
+}
+
 .game-card-tags-row {
   width: 100%;
   display: flex;
@@ -2958,21 +2980,32 @@ body {
 }
 
 .ow-legend-chip {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
-  padding: 4px 3px;
+  padding: 5px 4px;
   font-family: var(--font-display);
-  font-size: 0.5rem;
+  font-size: 0.48rem;
   font-weight: 700;
   background: var(--bg-card);
   color: var(--ink);
   border: 2px solid var(--ink);
   box-shadow: var(--shadow-pixel-sm);
   cursor: pointer;
+  min-width: 0;
+  overflow: visible;
+}
+
+.ow-legend-icon {
+  flex-shrink: 0;
+}
+
+.ow-legend-label {
   white-space: nowrap;
   overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .ow-legend-chip.is-boss {
@@ -2989,8 +3022,21 @@ body {
 }
 
 .ow-legend-check {
-  color: var(--safe-pip);
+  position: absolute;
+  top: -6px;
+  right: -4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 2px;
+  background: var(--safe-pip);
+  color: #fff;
+  border: 1.5px solid var(--ink);
+  font-size: 0.46rem;
   font-weight: 800;
+  line-height: 1;
 }
 
 .overworld-controls-dock {

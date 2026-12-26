@@ -37,6 +37,11 @@ import type { OverworldMapDefinition } from '../src/models/types';
 import { OverworldScreen } from '../src/components/OverworldScreen';
 import { PackDraftScreen } from '../src/components/PackDraftScreen';
 import { VictoryDefeatModal } from '../src/components/VictoryDefeatModal';
+import { TopHUD } from '../src/components/TopHUD';
+import { GameCard } from '../src/components/GameCard';
+import { TitleScreen } from '../src/components/TitleScreen';
+import { RunCompleteScreen } from '../src/components/RunCompleteScreen';
+import { getCardById } from '../src/data/catalogs';
 
 describe('Overworld map data integrity', () => {
   it('defines a valid grid with passable start position and reachable encounter nodes', () => {
@@ -420,5 +425,118 @@ describe('Overworld UI rendering', () => {
       })
     );
     expect(defeatHtml).toContain('Return to Campus');
+  });
+
+  it('renders TopHUD without stage prefix for regular encounters and with BOSS badge for Administration', () => {
+    const regularRun = startEncounterByNodeId(
+      createInitialRun(),
+      'node_hallway_patrol'
+    );
+    const regularHtml = renderToStaticMarkup(
+      React.createElement(TopHUD, {
+        battle: regularRun.activeBattle!,
+        encounter: ENCOUNTER_CATALOG[0],
+        isMuted: false,
+        onToggleMute: () => {},
+        onOpenSettings: () => {},
+        onOpenLog: () => {},
+        onRestart: () => {},
+        onReturnToOverworld: () => {},
+      })
+    );
+    expect(regularHtml).toContain('Hallway Patrol');
+    expect(regularHtml).not.toContain('Stage 1');
+    expect(regularHtml).not.toContain('BOSS');
+
+    const bossRun = startEncounterByNodeId(
+      createInitialRun(),
+      'node_administration'
+    );
+    const bossHtml = renderToStaticMarkup(
+      React.createElement(TopHUD, {
+        battle: bossRun.activeBattle!,
+        encounter: ENCOUNTER_CATALOG[3],
+        isMuted: false,
+        onToggleMute: () => {},
+        onOpenSettings: () => {},
+        onOpenLog: () => {},
+        onRestart: () => {},
+      })
+    );
+    expect(bossHtml).toContain('The Administration');
+    expect(bossHtml).toContain('👑 BOSS');
+  });
+
+  it('shows card description on non-compact GameCard, omits it on compact GameCard, and uses HP labels consistently', () => {
+    const abilityCard = getCardById('strike_vanguard');
+    const shieldCard = getCardById('lunch_tray_guard');
+    const basicCard = { ...getCardById('quick_jab'), ability: null };
+
+    const fullAbilityHtml = renderToStaticMarkup(
+      React.createElement(GameCard, { card: abilityCard, fillHeight: true })
+    );
+    expect(fullAbilityHtml).toContain('game-card-desc');
+    expect(fullAbilityHtml).toContain(abilityCard.ability!.description);
+
+    const fullShieldHtml = renderToStaticMarkup(
+      React.createElement(GameCard, { card: shieldCard, fillHeight: true })
+    );
+    expect(fullShieldHtml).toContain('persistent Shield');
+
+    const fullBasicHtml = renderToStaticMarkup(
+      React.createElement(GameCard, { card: basicCard, fillHeight: true })
+    );
+    expect(fullBasicHtml).toContain(`Deals ${basicCard.baseAtk} damage.`);
+
+    const compactHtml = renderToStaticMarkup(
+      React.createElement(GameCard, { card: abilityCard, compact: true })
+    );
+    expect(compactHtml).not.toContain('game-card-desc');
+
+    const clearedRun = completeDraftAndReturnToOverworld(
+      enterBoosterDraft(
+        startEncounterByNodeId(createInitialRun(), 'node_hallway_patrol')
+      ),
+      []
+    );
+    const clearedMapHtml = renderToStaticMarkup(
+      React.createElement(OverworldScreen, {
+        run: clearedRun,
+        isMuted: false,
+        onToggleMute: () => {},
+        onOpenSettings: () => {},
+        onUpdateOverworld: () => {},
+        onStartEncounter: () => {},
+        onReturnToTitle: () => {},
+      })
+    );
+    expect(clearedMapHtml).toContain('ow-legend-check');
+    expect(clearedMapHtml).toContain('aria-label="Cleared"');
+
+    const titleHtml = renderToStaticMarkup(
+      React.createElement(TitleScreen, {
+        run: clearedRun,
+        hasSavedProgress: true,
+        isMuted: false,
+        onToggleMute: () => {},
+        onOpenSettings: () => {},
+        onContinueRun: () => {},
+        onStartNewRun: () => {},
+      })
+    );
+    expect(titleHtml).toContain('❤️ 8 HP');
+    expect(titleHtml).not.toContain('DEF');
+
+    const winRun = enterBoosterDraft(
+      startEncounterByNodeId(clearedRun, 'node_administration')
+    );
+    const completeHtml = renderToStaticMarkup(
+      React.createElement(RunCompleteScreen, {
+        run: winRun,
+        onStartNewRun: () => {},
+      })
+    );
+    expect(completeHtml).toContain('❤️ 8 HP');
+    expect(completeHtml).not.toContain('DEF');
   });
 });

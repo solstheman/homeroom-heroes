@@ -311,7 +311,7 @@ export const PackDraftScreen: React.FC<PackDraftScreenProps> = ({
                   }`
                 : `🃏 ${activeMember.name}'s Deck (❤️ ${
                     heroMeta?.baseDef ?? activeMember.baseDef ?? 8
-                  } DEF)`}
+                  } HP)`}
             </span>
           </div>
 

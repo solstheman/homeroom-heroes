@@ -815,7 +815,7 @@ describe('PackDraftScreen — SSR Rendering', () => {
     }
 
     expect(html).toContain('Leo&#x27;s Deck');
-    expect(html).toContain('8 DEF');
+    expect(html).toContain('8 HP');
     for (const deckCardId of draftRun.squad[0].deck) {
       expect(html).toContain(getCardById(deckCardId).name);
     }

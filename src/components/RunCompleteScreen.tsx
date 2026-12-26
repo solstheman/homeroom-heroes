@@ -92,7 +92,7 @@ export const RunCompleteScreen: React.FC<RunCompleteScreenProps> = ({
                 />
                 <div className="celebration-kid-info">
                   <div className="celebration-kid-name">
-                    {member.name} (❤️ {intrinsicDef} DEF)
+                    {member.name} (❤️ {intrinsicDef} HP)
                   </div>
                   <div className="celebration-kid-card">{deckNames}</div>
                 </div>

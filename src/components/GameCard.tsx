@@ -15,14 +15,11 @@ export interface GameCardProps {
   badgeTone?: 'green' | 'gold' | 'amber';
   compact?: boolean;
   fillHeight?: boolean;
+  showDescription?: boolean;
   onClick?: () => void;
   onInspect?: (card: CardDefinition) => void;
 }
 
-/**
- * Shared collectible card component used across Booster Draft and Round Card Pick
- * so cards look unmistakably identical everywhere in the game.
- */
 export const GameCard: React.FC<GameCardProps> = ({
   card,
   selected = false,
@@ -33,11 +30,18 @@ export const GameCard: React.FC<GameCardProps> = ({
   badgeTone = 'green',
   compact = false,
   fillHeight = false,
+  showDescription,
   onClick,
   onInspect,
 }) => {
   const abilityTag = getAbilityTagInfo(card);
   const shieldCard = isShieldCard(card);
+  const shouldShowDescription = showDescription ?? !compact;
+  const descriptionText = card.ability
+    ? card.ability.description
+    : shieldCard
+      ? `Grants +${card.shield} persistent Shield to an ally.`
+      : `Deals ${card.baseAtk} damage.`;
 
   const longPressHandlers = useLongPress({
     onLongPress: () => {
@@ -95,6 +99,10 @@ export const GameCard: React.FC<GameCardProps> = ({
           )}
         </div>
       </div>
+
+      {shouldShowDescription && (
+        <p className="game-card-desc">{descriptionText}</p>
+      )}
 
       {abilityTag && (
         <div className="game-card-tags-row">

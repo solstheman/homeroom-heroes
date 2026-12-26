@@ -133,7 +133,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                   className="kid-avatar title-hero-avatar"
                 />
                 <div className="title-hero-name">{hero.name}</div>
-                <div className="title-hero-def">❤️ {hero.baseDef} DEF</div>
+                <div className="title-hero-def">❤️ {hero.baseDef} HP</div>
               </button>
             );
           })}
