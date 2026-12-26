@@ -25,8 +25,8 @@ export const TopHUD: React.FC<TopHUDProps> = ({
     battle.phase === 'PLAYER_TURN'
       ? 'YOUR TURN'
       : battle.phase === 'ENEMY_TURN'
-      ? 'ENEMY TURN'
-      : 'RESOLUTION';
+        ? 'ENEMY TURN'
+        : 'RESOLUTION';
 
   return (
     <header className="top-hud">
