@@ -158,7 +158,7 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
         {shieldCard ? (
           <div
             className="stat-shield"
-            title={`Grants +${card.shield} Round Shield to target teammate`}
+            title={`Grants +${card.shield} Shield to target teammate`}
           >
             <span>🔰</span>
             <span>+{card.shield}</span>
@@ -176,7 +176,7 @@ const PlayerSlotCard: React.FC<PlayerSlotCardProps> = ({
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           {slot.shieldTokens > 0 && !slot.isKnockedOut && (
-            <div className="stat-shield" title={`Round Shield: ${slot.shieldTokens}`}>
+            <div className="stat-shield" title={`Shield: ${slot.shieldTokens}`}>
               <span>🔰</span>
               <span>{slot.shieldTokens}</span>
             </div>

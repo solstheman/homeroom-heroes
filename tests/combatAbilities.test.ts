@@ -1200,7 +1200,7 @@ describe('Enemy turn resolution, knockouts, winner evaluation, and multi-round b
     const enemyTurn = beginEnemyTurn(withBothShields);
     expect(enemyTurn.phase).toBe('ENEMY_TURN');
     expect(enemyTurn.roundHistory).toHaveLength(0);
-    expect(enemyTurn.enemySlots[0].shieldTokens).toBe(0);
+    expect(enemyTurn.enemySlots[0].shieldTokens).toBe(4);
     expect(enemyTurn.playerSlots[0].shieldTokens).toBe(3);
 
     expect(beginEnemyTurn(enemyTurn)).toBe(enemyTurn);
@@ -1225,15 +1225,15 @@ describe('Enemy turn resolution, knockouts, winner evaluation, and multi-round b
       (sum, slot) => sum + slot.shieldTokens,
       0
     );
-    expect(totalEnemyShields).toBe(3);
+    expect(totalEnemyShields).toBe(7);
 
     const nextRound = finishEnemyTurn(afterShieldEnemy);
     expect(nextRound.round).toBe(2);
     expect(nextRound.phase).toBe('CARD_PICK');
-    expect(nextRound.playerSlots[0].shieldTokens).toBe(0);
+    expect(nextRound.playerSlots[0].shieldTokens).toBe(1);
     expect(
       nextRound.enemySlots.reduce((sum, slot) => sum + slot.shieldTokens, 0)
-    ).toBe(3);
+    ).toBe(7);
 
     const decidedState: BattleState = {
       ...enemyTurn,

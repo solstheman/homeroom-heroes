@@ -24,7 +24,7 @@ flowchart TD
         DeckCycle["Per-Kid Draw & Discard Pile Cycle"]
         ImmediateExec["Immediate Click-to-Act Execution + Undo Snapshots"]
         EnemyAI["Top-Down Enemy AI & Intent Projection"]
-        PassiveResolver["Triggers, Taunt, Revenge, Underdog & Round Shield Logic"]
+        PassiveResolver["Triggers, Taunt, Revenge, Underdog & Persistent Shield Logic"]
         GauntletProgress["4-Stage Gauntlet, Encounter Retry & Booster Draft"]
     end
 
@@ -99,7 +99,7 @@ stateDiagram-v2
 - **Intrinsic Unit Health & Damage**:
   - **Max Health (`baseDef`)** is intrinsic to each hero (`heroes.json`) and enemy (`encounters.json`), rather than tied to cards (e.g., Leo 8, Maya 9, Sam 7).
   - Units start battles at full health (`currentHp === baseDef`, e.g., `8/8`) and lose health down to `0` across rounds as they take unblocked damage.
-  - **Round Shields**: `BattleSlot.shieldTokens` and `applyDamageWithShield` absorb incoming damage before `currentHp` and expire at round end.
+  - **Persistent Shields**: `BattleSlot.shieldTokens` and `applyDamageWithShield` absorb incoming damage before `currentHp` and persist across rounds until absorbed by damage or knockout.
 - **Immediate Destruction & Knockout**:
   - Immediately after any attack (including `REVENGE` counter damage), if `currentHp <= 0`, that character is knocked out (`0/8`) for the remainder of the battle (canceling pending enemy turn actions and immediately evaluating Victory/Defeat).
 
@@ -245,5 +245,11 @@ This section collects potential mechanics and tuning ideas for consideration:
 - [ ] **Player Strategy Synergies**: Create synergies among players' strategies to make combat more tactical and fun.
 - [ ] **Stage & Card-Flow Animations**: Add animations to explain what is happening at each stage (e.g., drawing two cards from a deck before each round, discarding the unchosen card).
 - [ ] **Challenge-Type Card Themes**: Create distinct card themes for each challenge type.
-- [ ] **Themed Teams ("Pokémon Gym" / "Zelda Dungeon" Style)**: Create different themed enemy teams based on Pokémon Gym or Zelda Dungeon archetypes.
-- [ ] **Overworld**: Create an overworld for navigating between challenges and themed areas.
+- [ ] **Themed Teams & Boss Gyms ("Pokémon Gym" / "Zelda Dungeon" Style)**: Build distinct enemy group archetypes with matching strategies for both basic overworld encounters and bosses:
+  - **Basic Overworld Group Archetypes**: Repeatable encounters against themed cliques (e.g., *Bullies* who brute-force with pure high-ATK cards and no synergy, *Skater Kids* who focus on poison/damage-over-time), with each defeated group awarding a booster pack.
+  - **Boss Teams (Gym Progression)**: Harder, signature themed boss encounters that employ more complex strategies; beating all boss teams is required to win the game (like Pokémon Gyms). Boss battles also award upgraded booster packs (e.g., guaranteed rare per kid, all rares, or higher rarity odds).
+- [ ] **Overworld**: Create an overworld for navigating between themed areas, repeatable basic clique encounters (to earn booster packs), and boss/gym encounters.
+- [x] **Persistent Shields Across Rounds**: Persist shield tokens across rounds instead of clearing them at round end so shields on enemies actually absorb incoming player damage on the next turn.
+- [ ] **Card Power Rating & Rarity System**: Create a card power rating system to balance the game, assign rarity to stronger cards, and estimate card strength in a vacuum before playtesting (e.g., a vanilla 2 ATK card with no powers rates 2, a vanilla 4 ATK card rates 4; ability/power weights to be designed and fine-tuned).
+- [ ] **Early-2000s Monster/TCG Card Flavor Overhaul**: Separate the framing theme from the in-universe card game — keep the surrounding story and characters middle-school themed, while re-theming the cards themselves as nostalgic early-2000s monsters/collectible creatures (rather than middle-school actions/items).
+- [ ] **Retro Easter-Egg Mini-Game (Nokia Snake)**: Add a hidden 90s/early-2000s easter-egg mini-game (e.g., playing Snake on a classic Nokia-style monochrome LCD phone screen).

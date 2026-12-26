@@ -430,7 +430,7 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     expect(round2.enemySlots.every((e) => !e.hasActed)).toBe(true);
   });
 
-  it('keeps DEF intrinsic to kids/enemies and absorbs damage with round-long shieldTokens', () => {
+  it('keeps DEF intrinsic to kids/enemies and absorbs damage with persistent shieldTokens across rounds', () => {
     const run = createInitialRun();
     let battle = enterPlayerTurnWithDefaults(run.activeBattle!, {
       leo: 'strike_vanguard',
@@ -442,7 +442,6 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     expect(maya.baseDef).toBe(9);
     expect(maya.shieldTokens).toBe(0);
 
-    // Grant 3 round shield tokens to Maya and verify damage absorption + end-of-round reset
     battle = {
       ...battle,
       playerSlots: battle.playerSlots.map((s) =>
@@ -450,18 +449,26 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
       ),
     };
 
-    // Enemy 0 hits Maya for 2 damage -> completely absorbed by 3 shield (1 shield left, full HP)
     battle = beginEnemyTurn(battle);
     battle = executeSingleEnemyAction(battle, 0);
     const mayaMidTurn = battle.playerSlots.find((s) => s.kidId === 'maya')!;
     expect(mayaMidTurn.shieldTokens).toBe(1);
     expect(mayaMidTurn.currentHp).toBe(mayaMidTurn.baseDef);
 
-    // Remaining shield resets at the end of the round
     const round2 = finishEnemyTurn(battle);
     const mayaRound2 = round2.playerSlots.find((s) => s.kidId === 'maya')!;
-    expect(mayaRound2.shieldTokens).toBe(0);
+    expect(mayaRound2.shieldTokens).toBe(1);
     expect(mayaRound2.baseDef).toBe(9);
+
+    const round2PlayerTurn = enterPlayerTurnWithDefaults(round2, {
+      leo: 'strike_vanguard',
+      maya: 'shield_wall',
+      sam: 'distraction_glare',
+    });
+    const mayaRound2Active = round2PlayerTurn.playerSlots.find(
+      (s) => s.kidId === 'maya'
+    )!;
+    expect(mayaRound2Active.shieldTokens).toBe(1);
   });
 
   it('keeps cards strictly attack-only or shield-only and grants shields to targeted teammates', () => {
@@ -505,15 +512,14 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
     expect(battle.pendingPlayerAtkBuff).toBe(0);
     expect(battle.playerSlots[0].shieldTokens).toBe(3);
 
-    // Enemy 1 (Becky) hits Leo (who has 3 shield) -> shield absorbs damage before currentHp
     battle = beginEnemyTurn(battle);
     battle = executeSingleEnemyAction(battle, 1);
+    const remainingShield = battle.playerSlots[0].shieldTokens;
     expect(battle.playerSlots[0].currentHp).toBe(battle.playerSlots[0].baseDef);
-    expect(battle.playerSlots[0].shieldTokens).toBeLessThan(3);
+    expect(remainingShield).toBeLessThan(3);
 
-    // Next round clears player shields
     const round2 = finishEnemyTurn(battle);
-    expect(round2.playerSlots[0].shieldTokens).toBe(0);
+    expect(round2.playerSlots[0].shieldTokens).toBe(remainingShield);
   });
 
   it('allows enemies to shield only enemy teammates and absorbs player attacks next turn', () => {
@@ -550,7 +556,6 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
       battle.enemySlots[shieldedEnemyIdx].baseDef - 2
     );
 
-    // Unused shields on enemies expire when the next ENEMY_TURN begins
     battle = {
       ...battle,
       enemySlots: battle.enemySlots.map((e, idx) =>
@@ -558,7 +563,7 @@ describe('Homeroom Heroes — Core Battle Engine', () => {
       ),
     };
     const nextEnemyTurn = beginEnemyTurn(battle);
-    expect(nextEnemyTurn.enemySlots[0].shieldTokens).toBe(0);
+    expect(nextEnemyTurn.enemySlots[0].shieldTokens).toBe(4);
   });
 
   it('clamps overkill damage at 0 HP and evaluates PRISTINE_BONUS / EXECUTE_BONUS against currentHp', () => {

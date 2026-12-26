@@ -129,7 +129,7 @@ describe('Card Selection — initBattle & startRound', () => {
     expect(battle.playerSlots[1].currentHp).toBe(HERO_CATALOG[1].baseDef);
   });
 
-  it('resets per-round flags, modifiers, shields, and history on startRound while preserving living enemy shields', () => {
+  it('resets per-round flags, modifiers, and history on startRound while preserving living shields on both sides', () => {
     const base = createFreshBattle();
     const dirtyState: BattleState = {
       ...base,
@@ -192,7 +192,7 @@ describe('Card Selection — initBattle & startRound', () => {
       expect(slot.hasActed).toBe(false);
       expect(slot.roundAtkModifier).toBe(0);
       expect(slot.hitsTakenThisRound).toBe(0);
-      expect(slot.shieldTokens).toBe(0);
+      expect(slot.shieldTokens).toBe(4);
       expect(slot.pickedCardId).toBeNull();
       expect(slot.drawnCardIds).toHaveLength(2);
     }
@@ -629,7 +629,7 @@ describe('Card Selection — confirmRoundCardSelections', () => {
     expect(confirmed.playerSlots[1].drawnCardIds).toEqual([]);
   });
 
-  it('moves picked cards from drawPile to discardPile, clears drawn/picked fields, updates stats, resets shieldTokens, and generates top-down enemy plan', () => {
+  it('moves picked cards from drawPile to discardPile, clears drawn/picked fields, updates stats, preserves shieldTokens, and generates top-down enemy plan', () => {
     let state = createFreshBattle();
     state = updatePlayerSlot(state, 'leo', (slot) => ({
       ...slot,
@@ -667,7 +667,7 @@ describe('Card Selection — confirmRoundCardSelections', () => {
     expect(leo.baseAtk).toBe(getCardById('hallway_tackle').baseAtk);
     expect(leo.currentAtk).toBe(4);
     expect(leo.hasTaunt).toBe(false);
-    expect(leo.shieldTokens).toBe(0);
+    expect(leo.shieldTokens).toBe(4);
     expect(leo.drawnCardIds).toEqual([]);
     expect(leo.pickedCardId).toBeNull();
     expect(leo.discardPile).toEqual(['hallway_tackle']);
@@ -679,14 +679,14 @@ describe('Card Selection — confirmRoundCardSelections', () => {
     expect(maya.baseAtk).toBe(0);
     expect(maya.currentAtk).toBe(0);
     expect(maya.hasTaunt).toBe(false);
-    expect(maya.shieldTokens).toBe(0);
+    expect(maya.shieldTokens).toBe(2);
     expect(maya.discardPile).toEqual(['lunch_tray_guard']);
     expect(maya.drawPile).toHaveLength(5);
 
     expect(sam.cardId).toBe('underdog_spirit');
     expect(sam.baseAtk).toBe(2);
     expect(sam.currentAtk).toBe(2);
-    expect(sam.shieldTokens).toBe(0);
+    expect(sam.shieldTokens).toBe(3);
     expect(sam.discardPile).toEqual(['underdog_spirit']);
 
     expect(confirmed.enemySlots.map((e) => e.order)).toEqual([1, 2, 3]);

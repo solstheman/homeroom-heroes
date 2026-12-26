@@ -125,10 +125,10 @@ export const CardInspectorModal: React.FC<CardInspectorModalProps> = ({
           <div className="inspector-stats-grid">
             {shieldCard ? (
               <div className="stat-box">
-                <div className="stat-box-label">Round Shield Grant</div>
+                <div className="stat-box-label">Shield Grant</div>
                 <div className="stat-box-val def">🔰 +{card.shield}</div>
                 <div className="stat-modifier-breakdown">
-                  Targets a teammate for the round
+                  Targets a teammate (persists across rounds)
                 </div>
               </div>
             ) : (

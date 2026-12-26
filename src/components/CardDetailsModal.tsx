@@ -75,7 +75,7 @@ export const CardDetailsCard: React.FC<CardDetailsCardProps> = ({
           {card.ability
             ? card.ability.description
             : shieldCard
-            ? `Grants +${card.shield} Shield to a teammate for the round. Absorbs damage from attacks before health.`
+            ? `Grants +${card.shield} Shield to a teammate. Absorbs damage from attacks before health and persists across rounds.`
             : `Deals ${card.baseAtk} damage with no extra card ability.`}
         </p>
       </div>

@@ -107,6 +107,14 @@ export const CardPickScreen: React.FC<CardPickScreenProps> = ({
                   <span className="pick-row-def-pill">
                     ❤️ {slot.currentHp}/{slot.baseDef}
                   </span>
+                  {slot.shieldTokens > 0 && (
+                    <span
+                      className="pick-row-shield-pill"
+                      title={`Shield: ${slot.shieldTokens}`}
+                    >
+                      🔰 {slot.shieldTokens}
+                    </span>
+                  )}
                 </div>
 
                 {isLocked ? (

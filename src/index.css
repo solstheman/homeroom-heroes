@@ -1673,6 +1673,17 @@ body {
   border-radius: 0;
 }
 
+.pick-row-shield-pill {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 800;
+  color: var(--shield-color);
+  background: rgba(14, 149, 181, 0.14);
+  border: 1.5px solid var(--shield-color);
+  padding: 1px 6px;
+  border-radius: 0;
+}
+
 .pick-row-hint {
   font-family: var(--font-display);
   font-size: 0.6rem;

@@ -370,7 +370,7 @@ export function startRound(
         hasActed: false,
         roundAtkModifier: 0,
         hitsTakenThisRound: 0,
-        shieldTokens: 0,
+        shieldTokens: s.shieldTokens,
         drawPile: drawn.drawPile,
         discardPile: drawn.discardPile,
         drawnCardIds: drawn.drawnCardIds,
@@ -499,7 +499,6 @@ export function confirmRoundCardSelections(state: BattleState): BattleState {
         ...slot,
         cardId: card.id,
         baseAtk: card.baseAtk,
-        shieldTokens: 0,
         hasTaunt,
         drawPile: nextDrawPile,
         discardPile: nextDiscardPile,
@@ -603,10 +602,10 @@ export function executePlayerAction(
       targetSide: 'PLAYER',
       targetIndex,
       amount: shieldAmount,
-      description: `${attacker.name} shielded ${updatedTarget.name} for +${shieldAmount} (${updatedTarget.shieldTokens} total round shield).`,
+      description: `${attacker.name} shielded ${updatedTarget.name} for +${shieldAmount} (${updatedTarget.shieldTokens} total shield).`,
     });
     combatLog.push(
-      `Action #${assignedOrder}: ${attacker.name} shields ${updatedTarget.name} for +${shieldAmount} 🔰 [${updatedTarget.shieldTokens} round shield].`
+      `Action #${assignedOrder}: ${attacker.name} shields ${updatedTarget.name} for +${shieldAmount} 🔰 [${updatedTarget.shieldTokens} shield].`
     );
 
     return {
@@ -935,10 +934,6 @@ export function undoLastPlayerAction(state: BattleState): BattleState {
   };
 }
 
-/**
- * Transitions battle from PLAYER_TURN into ENEMY_TURN, clearing roundHistory
- * and expiring any enemy round shields from the previous turn.
- */
 export function beginEnemyTurn(state: BattleState): BattleState {
   if (state.phase !== 'PLAYER_TURN' || state.winner !== null) {
     return state;
@@ -949,7 +944,7 @@ export function beginEnemyTurn(state: BattleState): BattleState {
     phase: 'ENEMY_TURN',
     enemySlots: state.enemySlots.map((s) => ({
       ...s,
-      shieldTokens: 0,
+      shieldTokens: s.isKnockedOut ? 0 : s.shieldTokens,
     })),
     roundHistory: [],
     events: [
@@ -1004,12 +999,12 @@ export function executeSingleEnemyAction(
         targetSide: 'ENEMY' as const,
         targetIndex: targetIdx,
         amount: shieldAmount,
-        description: `${enemy.name} shielded ${shieldedAlly.name} for +${shieldAmount} (${shieldedAlly.shieldTokens} total round shield).`,
+        description: `${enemy.name} shielded ${shieldedAlly.name} for +${shieldAmount} (${shieldedAlly.shieldTokens} total shield).`,
       },
     ];
     const combatLog = [
       ...state.combatLog,
-      `Enemy #${enemyIndex + 1}: ${enemy.name} shields ${shieldedAlly.name} for +${shieldAmount} 🔰 [${shieldedAlly.shieldTokens} round shield].`,
+      `Enemy #${enemyIndex + 1}: ${enemy.name} shields ${shieldedAlly.name} for +${shieldAmount} 🔰 [${shieldedAlly.shieldTokens} shield].`,
     ];
 
     return {
@@ -1248,9 +1243,6 @@ function computeAttackDamage(
   return { damage, triggeredDescriptions };
 }
 
-/**
- * Applies incoming damage to a target slot, consuming round shieldTokens before reducing currentHp (clamped at 0).
- */
 function applyDamageWithShield(
   slot: BattleSlot,
   rawDamage: number
@@ -1452,6 +1444,7 @@ export function applyImmediateKnockouts(state: BattleState): BattleState {
         return {
           ...slot,
           currentHp: 0,
+          shieldTokens: 0,
           isKnockedOut: true,
           order: null,
           targetIndex: null,

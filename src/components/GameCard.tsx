@@ -71,7 +71,7 @@ export const GameCard: React.FC<GameCardProps> = ({
         card.ability
           ? `${card.name}: ${card.ability.description}`
           : shieldCard
-          ? `${card.name}: Grants +${card.shield} Shield to a teammate for the round`
+          ? `${card.name}: Grants +${card.shield} Shield to a teammate (persists across rounds)`
           : card.name
       }
     >
