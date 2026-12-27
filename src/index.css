@@ -2774,89 +2774,42 @@ body {
 
 .ow-tile {
   position: relative;
-  border: 1px solid rgba(22, 24, 38, 0.14);
+  border: none;
   padding: 0;
   margin: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  background: #e5dec3;
+  background: transparent;
   transition: filter 0.08s ease;
+  overflow: visible;
 }
 
 .ow-tile:active {
   filter: brightness(0.92);
 }
 
-.ow-tile.tile-wall {
-  background: linear-gradient(135deg, #343a54 0%, #252a3f 100%);
-  border-color: #161826;
-  cursor: default;
-}
-
-.ow-tile.tile-hallway {
-  background: #ece4c7;
-  box-shadow: inset 0 0 0 1px rgba(179, 158, 119, 0.35);
-}
-
-.ow-tile.tile-floor {
-  background: #dfd1a7;
-  background-image: repeating-linear-gradient(
-    90deg,
-    rgba(138, 108, 62, 0.12) 0px,
-    rgba(138, 108, 62, 0.12) 4px,
-    transparent 4px,
-    transparent 8px
-  );
-}
-
-.ow-tile.tile-carpet {
-  background: #8f3548;
-  box-shadow: inset 0 0 0 2px rgba(245, 185, 53, 0.28);
-}
-
-.ow-tile.tile-grass {
-  background: #5ca65c;
-  background-image: radial-gradient(
-    rgba(30, 96, 48, 0.35) 1.5px,
-    transparent 1.5px
-  );
-  background-size: 8px 8px;
-}
-
-.ow-tile.tile-courtyard {
-  background: #c8bfa6;
-  box-shadow: inset 0 0 0 1px rgba(96, 89, 73, 0.18);
-}
-
-.ow-tile.tile-door {
-  background: #d8a24a;
-  box-shadow: inset 0 0 0 2px #7a4b15;
-}
-
-.ow-tile.tile-locker {
-  background: linear-gradient(180deg, #4b79b8 0%, #345c94 100%);
-  border-color: #161826;
-  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.25);
-  cursor: default;
-}
-
-.ow-tile.tile-desk {
-  background: #b57b3d;
-  border-color: #5b3a17;
-  box-shadow: inset 0 2px 0 rgba(255, 232, 189, 0.4);
-  cursor: default;
-}
-
+.ow-tile.tile-wall,
+.ow-tile.tile-locker,
+.ow-tile.tile-desk,
 .ow-tile.tile-chalkboard {
-  background: #23533a;
-  border-color: #6b4423;
-  box-shadow: inset 0 0 0 2px #8a5a30;
   cursor: default;
+}
+
+.ow-tile-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
 }
 
 .ow-path-dot {
+  position: relative;
+  z-index: 2;
   width: 7px;
   height: 7px;
   background: var(--gold-bright);
@@ -2866,48 +2819,67 @@ body {
 
 .ow-node-sprite {
   position: relative;
-  width: 88%;
-  height: 88%;
+  z-index: 3;
+  width: 96%;
+  height: 96%;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--bg-card);
-  border: 2px solid var(--ink);
-  box-shadow: 1.5px 1.5px 0 var(--ink);
+  filter: drop-shadow(0 1px 0 rgba(22, 24, 38, 0.85));
 }
 
 .ow-node-sprite.is-boss {
-  background: #fff2c4;
-  border-color: #b53030;
-  box-shadow: 0 0 0 1px var(--ink);
-}
-
-.ow-node-sprite.is-cleared {
-  background: #e5f5ea;
+  filter: drop-shadow(0 0 2px rgba(245, 185, 53, 0.95));
 }
 
 .ow-node-sprite.is-focused {
-  outline: 2.5px solid var(--gold-bright);
-  outline-offset: 1px;
-  transform: scale(1.06);
-  z-index: 4;
+  transform: translateY(-1px) scale(1.08);
+  z-index: 6;
 }
 
-.ow-node-icon {
-  font-size: 0.95rem;
+.ow-npc-svg,
+.ow-player-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.ow-alert-bubble {
+  position: absolute;
+  top: -13px;
+  left: 50%;
+  transform: translateX(-50%);
+  min-width: 13px;
+  height: 13px;
+  padding: 0 2px;
+  background: #fffdf2;
+  color: var(--leo-primary);
+  border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.56rem;
+  font-weight: 900;
   line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 8;
+  pointer-events: none;
 }
 
 .ow-node-tag {
   position: absolute;
-  bottom: -4px;
-  right: -4px;
+  bottom: -2px;
+  right: -2px;
   font-family: var(--font-display);
   font-size: 0.42rem;
   font-weight: 700;
   padding: 0 2px;
   border: 1px solid var(--ink);
   line-height: 1.1;
+  z-index: 4;
 }
 
 .ow-node-tag.boss {
@@ -2922,54 +2894,13 @@ body {
 
 .ow-player-marker {
   position: relative;
-  width: 90%;
-  height: 90%;
+  width: 98%;
+  height: 98%;
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 5;
-}
-
-.ow-player-avatar {
-  width: 100% !important;
-  height: 100% !important;
-  border: 2px solid var(--ink) !important;
-  box-shadow: 0 0 0 1.5px var(--gold-bright) !important;
-}
-
-.ow-facing-pip {
-  position: absolute;
-  font-size: 0.48rem;
-  line-height: 1;
-  color: var(--ink);
-  background: var(--gold-bright);
-  border: 1px solid var(--ink);
-  padding: 0 1px;
-  pointer-events: none;
-}
-
-.ow-facing-pip.dir-up {
-  top: -5px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.ow-facing-pip.dir-down {
-  bottom: -5px;
-  left: 50%;
-  transform: translateX(-50%);
-}
-
-.ow-facing-pip.dir-left {
-  left: -5px;
-  top: 50%;
-  transform: translateY(-50%);
-}
-
-.ow-facing-pip.dir-right {
-  right: -5px;
-  top: 50%;
-  transform: translateY(-50%);
+  filter: drop-shadow(0 1px 0 rgba(22, 24, 38, 0.85));
 }
 
 .ow-legend-strip {
@@ -2998,8 +2929,31 @@ body {
   overflow: visible;
 }
 
-.ow-legend-icon {
+.ow-legend-sprite {
+  width: 16px;
+  height: 16px;
   flex-shrink: 0;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.ow-action-sprite-frame {
+  width: 30px;
+  height: 30px;
+  padding: 2px;
+  background: var(--bg-surface);
+  border: 2px solid var(--ink);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ow-action-sprite {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
 }
 
 .ow-legend-label {

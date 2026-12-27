@@ -27,6 +27,11 @@ import { soundFx } from '../engine/audio';
 import { KidAvatar } from './KidAvatar';
 import { GameCard } from './GameCard';
 import { CardDetailsModal } from './CardDetailsModal';
+import {
+  OverworldNpcSprite,
+  OverworldPlayerSprite,
+  OverworldTileSprite,
+} from './OverworldSprites';
 
 interface OverworldScreenProps {
   run: RunStateJSON;
@@ -38,13 +43,6 @@ interface OverworldScreenProps {
   onStartEncounter: (nodeId: string) => void;
   onReturnToTitle: () => void;
 }
-
-const FACING_ARROWS: Record<OverworldDirection, string> = {
-  UP: '▲',
-  DOWN: '▼',
-  LEFT: '◀',
-  RIGHT: '▶',
-};
 
 const STEP_INTERVAL_MS = 95;
 
@@ -59,6 +57,7 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
   onReturnToTitle,
 }) => {
   const [walkQueue, setWalkQueue] = useState<GridPosition[]>([]);
+  const [stepFrame, setStepFrame] = useState<0 | 1>(0);
   const [pendingTargetNodeId, setPendingTargetNodeId] = useState<string | null>(
     null
   );
@@ -98,6 +97,7 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
       const result = stepOverworldPlayer(overworldRef.current, direction, map);
       if (result.moved) {
         soundFx.playTap();
+        setStepFrame((prev) => (prev === 0 ? 1 : 0));
         onUpdateOverworld(result.state);
       } else if (result.bumpedNode) {
         soundFx.playCardSnap();
@@ -172,6 +172,7 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
         }
       }
 
+      setStepFrame((prev) => (prev === 0 ? 1 : 0));
       onUpdateOverworld({
         ...current,
         playerPosition: nextTile,
@@ -240,9 +241,16 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
           isCleared ? 'is-cleared' : ''
         } ${isFocused ? 'is-focused' : ''}`}
       >
-        <span className="ow-node-icon" aria-hidden="true">
-          {node.icon}
-        </span>
+        {isFocused && (
+          <span className="ow-alert-bubble" aria-hidden="true">
+            !
+          </span>
+        )}
+        <OverworldNpcSprite
+          nodeId={node.id}
+          label={node.label}
+          className="ow-npc-svg"
+        />
         {node.isBoss ? (
           <span className="ow-node-tag boss">BOSS</span>
         ) : isCleared ? (
@@ -365,6 +373,8 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
                   aria-label={tileLabel}
                   title={node ? `${node.label} (Tap to walk & battle)` : undefined}
                 >
+                  <OverworldTileSprite tileType={tileType} />
+
                   {isPathStep && !isPlayer && !node && (
                     <span className="ow-path-dot" aria-hidden="true" />
                   )}
@@ -373,19 +383,11 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
 
                   {isPlayer && (
                     <div className="ow-player-marker">
-                      <KidAvatar
-                        kidId="leo"
-                        name="Squad"
-                        color="#d9383a"
-                        variant="profile"
-                        className="ow-player-avatar"
+                      <OverworldPlayerSprite
+                        facing={playerFacing}
+                        stepFrame={stepFrame}
+                        className="ow-player-svg"
                       />
-                      <span
-                        className={`ow-facing-pip dir-${playerFacing.toLowerCase()}`}
-                        aria-hidden="true"
-                      >
-                        {FACING_ARROWS[playerFacing]}
-                      </span>
                     </div>
                   )}
                 </button>
@@ -407,9 +409,10 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
                 } ${isFocused ? 'is-focused' : ''}`}
                 onClick={() => handleTileClick(node.x, node.y)}
               >
-                <span className="ow-legend-icon" aria-hidden="true">
-                  {node.icon}
-                </span>
+                <OverworldNpcSprite
+                  nodeId={node.id}
+                  className="ow-legend-sprite"
+                />
                 <span className="ow-legend-label">{node.label}</span>
                 {isCleared && (
                   <span className="ow-legend-check" aria-label="Cleared">
@@ -487,7 +490,13 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
           {adjacentNode && adjacentEncounter ? (
             <>
               <div className="ow-action-header">
-                <span className="ow-action-icon">{adjacentNode.icon}</span>
+                <div className="ow-action-sprite-frame">
+                  <OverworldNpcSprite
+                    nodeId={adjacentNode.id}
+                    label={adjacentEncounter.name}
+                    className="ow-action-sprite"
+                  />
+                </div>
                 <div className="ow-action-meta">
                   <div className="ow-action-title">
                     {adjacentEncounter.name}
