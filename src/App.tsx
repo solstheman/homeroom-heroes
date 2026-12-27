@@ -15,6 +15,7 @@ import {
   returnToOverworld,
   startEncounterByNodeId,
   updateOverworldState,
+  setOverworldLeader,
   DraftPick,
 } from './engine/runManager';
 import {
@@ -625,6 +626,10 @@ export default function App() {
     setRun((prev) => updateOverworldState(prev, nextOverworld));
   };
 
+  const handleSelectOverworldLeader = (kidId: string) => {
+    setRun((prev) => setOverworldLeader(prev, kidId));
+  };
+
   const handleRetryEncounter = () => {
     clearCombatChoreography();
     const retriedRun = retryCurrentEncounter(run);
@@ -633,9 +638,9 @@ export default function App() {
     setRun(retriedRun);
   };
 
-  const handleRestart = () => {
+  const handleRestart = (leaderKidId?: string) => {
     clearCombatChoreography();
-    const freshRun = createInitialRun();
+    const freshRun = createInitialRun(leaderKidId ?? run.overworld.leaderKidId);
     setSelectedKidId(null);
     setInspectedEnemyIndex(null);
     setRun(freshRun);
@@ -687,9 +692,15 @@ export default function App() {
           isMuted={isMuted}
           onToggleMute={handleToggleMute}
           onOpenSettings={handleOpenSettings}
-          onContinueRun={() => setShowTitleScreen(false)}
-          onStartNewRun={() => {
-            handleRestart();
+          onSelectLeader={handleSelectOverworldLeader}
+          onContinueRun={(kidId) => {
+            if (kidId) {
+              handleSelectOverworldLeader(kidId);
+            }
+            setShowTitleScreen(false);
+          }}
+          onStartNewRun={(kidId) => {
+            handleRestart(kidId);
             setShowTitleScreen(false);
           }}
         />
@@ -700,7 +711,7 @@ export default function App() {
   if (run.isRunComplete) {
     return (
       <div className="device-viewport">
-        <RunCompleteScreen run={run} onStartNewRun={handleRestart} />
+        <RunCompleteScreen run={run} onStartNewRun={() => handleRestart()} />
       </div>
     );
   }
@@ -809,7 +820,7 @@ export default function App() {
           onAdvance={handleAdvanceFromBattle}
           onRetryEncounter={handleRetryEncounter}
           onReturnToOverworld={handleReturnToOverworld}
-          onRestartRun={handleRestart}
+          onRestartRun={() => handleRestart()}
         />
       )}
     </div>

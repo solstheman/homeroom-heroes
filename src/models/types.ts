@@ -194,6 +194,7 @@ export interface OverworldMapDefinition {
 
 export interface OverworldState {
   mapId: string;
+  leaderKidId: string;
   playerPosition: GridPosition;
   playerFacing: OverworldDirection;
   defeatedNodeIds: string[];

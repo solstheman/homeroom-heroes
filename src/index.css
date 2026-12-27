@@ -3164,3 +3164,49 @@ body {
   padding: 12px;
   overflow-y: auto;
 }
+
+.title-hero-card {
+  position: relative;
+}
+
+.title-leader-badge {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--gold-bright);
+  color: var(--ink);
+  border: 1.5px solid var(--ink);
+  box-shadow: 1.5px 1.5px 0 var(--ink);
+  font-family: var(--font-display);
+  font-size: 0.44rem;
+  font-weight: 700;
+  padding: 1px 4px;
+  white-space: nowrap;
+  z-index: 3;
+}
+
+.title-leader-preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.title-leader-sprite-frame {
+  width: 24px;
+  height: 24px;
+  padding: 2px;
+  background: var(--bg-card);
+  border: 1.5px solid var(--ink);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.title-leader-sprite {
+  width: 100%;
+  height: 100%;
+  display: block;
+  image-rendering: pixelated;
+}

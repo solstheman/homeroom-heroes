@@ -7,7 +7,16 @@ import {
   OverworldState,
   OverworldTileType,
 } from '../models/types';
-import { OVERWORLD_MAP } from '../data/catalogs';
+import { HERO_CATALOG, OVERWORLD_MAP } from '../data/catalogs';
+
+export const DEFAULT_OVERWORLD_LEADER_ID = 'leo';
+
+export function normalizeOverworldLeaderId(kidId?: string | null): string {
+  if (kidId && HERO_CATALOG.some((h) => h.id === kidId)) {
+    return kidId;
+  }
+  return DEFAULT_OVERWORLD_LEADER_ID;
+}
 
 const SOLID_TILES = new Set<OverworldTileType>([
   'wall',
@@ -35,10 +44,12 @@ function posKey(pos: GridPosition): string {
 }
 
 export function createInitialOverworldState(
-  map: OverworldMapDefinition = OVERWORLD_MAP
+  map: OverworldMapDefinition = OVERWORLD_MAP,
+  leaderKidId: string = DEFAULT_OVERWORLD_LEADER_ID
 ): OverworldState {
   return {
     mapId: map.id,
+    leaderKidId: normalizeOverworldLeaderId(leaderKidId),
     playerPosition: { ...map.startPosition },
     playerFacing: 'UP',
     defeatedNodeIds: [],

@@ -47,20 +47,26 @@ export const OverworldTileSprite: React.FC<OverworldTileSpriteProps> =
     <PixelSvg rects={getTileSpriteRects(tileType)} className={className} />
   ));
 
+import { HERO_CATALOG } from '../data/catalogs';
+
 interface OverworldPlayerSpriteProps {
+  kidId?: string;
   facing: OverworldDirection;
   stepFrame: 0 | 1;
   className?: string;
 }
 
 export const OverworldPlayerSprite: React.FC<OverworldPlayerSpriteProps> =
-  React.memo(({ facing, stepFrame, className = 'ow-player-svg' }) => (
-    <PixelSvg
-      rects={getPlayerSpriteRects(facing, stepFrame)}
-      className={className}
-      ariaLabel={`Hero facing ${facing.toLowerCase()}`}
-    />
-  ));
+  React.memo(({ kidId = 'leo', facing, stepFrame, className = 'ow-player-svg' }) => {
+    const heroName = HERO_CATALOG.find((h) => h.id === kidId)?.name ?? 'Leo';
+    return (
+      <PixelSvg
+        rects={getPlayerSpriteRects(facing, stepFrame, kidId)}
+        className={className}
+        ariaLabel={`${heroName} facing ${facing.toLowerCase()}`}
+      />
+    );
+  });
 
 interface OverworldNpcSpriteProps {
   nodeId: string;

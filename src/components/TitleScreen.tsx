@@ -2,8 +2,10 @@ import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { RunStateJSON } from '../models/types';
 import { ENCOUNTER_CATALOG, HERO_CATALOG, OVERWORLD_MAP } from '../data/catalogs';
+import { normalizeOverworldLeaderId } from '../engine/overworldEngine';
 import { soundFx } from '../engine/audio';
 import { KidAvatar } from './KidAvatar';
+import { OverworldPlayerSprite } from './OverworldSprites';
 
 interface TitleScreenProps {
   run: RunStateJSON;
@@ -11,8 +13,9 @@ interface TitleScreenProps {
   isMuted: boolean;
   onToggleMute: () => void;
   onOpenSettings: () => void;
-  onContinueRun: () => void;
-  onStartNewRun: () => void;
+  onSelectLeader?: (kidId: string) => void;
+  onContinueRun: (leaderKidId?: string) => void;
+  onStartNewRun: (leaderKidId?: string) => void;
 }
 
 function getSavedRunSummary(run: RunStateJSON): string {
@@ -37,14 +40,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   isMuted,
   onToggleMute,
   onOpenSettings,
+  onSelectLeader,
   onContinueRun,
   onStartNewRun,
 }) => {
-  const [selectedHeroIdx, setSelectedHeroIdx] = useState(0);
-  const featuredHero = HERO_CATALOG[selectedHeroIdx] || HERO_CATALOG[0];
+  const [selectedKidId, setSelectedKidId] = useState<string>(() =>
+    normalizeOverworldLeaderId(run.overworld?.leaderKidId)
+  );
+  const featuredHero =
+    HERO_CATALOG.find((h) => h.id === selectedKidId) || HERO_CATALOG[0];
 
-  const handleSelectHero = (idx: number) => {
-    setSelectedHeroIdx(idx);
+  const handleSelectHero = (kidId: string, idx: number) => {
+    setSelectedKidId(kidId);
+    onSelectLeader?.(kidId);
     soundFx.playOrderSelect(((idx % 3) + 1) as 1 | 2 | 3);
   };
 
@@ -114,18 +122,22 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
         transition={{ delay: 0.08, duration: 0.3 }}
         aria-label="Meet the Squad"
       >
-        <div className="title-section-label">MEET YOUR SQUAD</div>
+        <div className="title-section-label">CHOOSE OVERWORLD LEADER</div>
         <div className="title-hero-grid">
           {HERO_CATALOG.map((hero, idx) => {
-            const isSelected = idx === selectedHeroIdx;
+            const isSelected = hero.id === featuredHero.id;
             return (
               <button
                 key={hero.id}
                 type="button"
+                aria-pressed={isSelected}
                 className={`title-hero-card ${isSelected ? 'is-selected' : ''}`}
                 style={{ '--hero-accent': hero.color } as React.CSSProperties}
-                onClick={() => handleSelectHero(idx)}
+                onClick={() => handleSelectHero(hero.id, idx)}
               >
+                {isSelected && (
+                  <span className="title-leader-badge">🗺️ LEADER</span>
+                )}
                 <KidAvatar
                   kidId={hero.id}
                   name={hero.name}
@@ -141,9 +153,19 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
         <div className="title-hero-bio-box">
           <div className="title-hero-bio-head">
-            <strong style={{ color: featuredHero.color }}>
-              {featuredHero.name}
-            </strong>
+            <div className="title-leader-preview">
+              <div className="title-leader-sprite-frame">
+                <OverworldPlayerSprite
+                  kidId={featuredHero.id}
+                  facing="DOWN"
+                  stepFrame={0}
+                  className="title-leader-sprite"
+                />
+              </div>
+              <strong style={{ color: featuredHero.color }}>
+                {featuredHero.name}
+              </strong>
+            </div>
             <span className="title-hero-nickname">
               {featuredHero.nickname}
             </span>
@@ -190,7 +212,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               className="draft-launch-btn variant-launch title-primary-btn"
               onClick={() => {
                 soundFx.playBell();
-                onContinueRun();
+                onContinueRun(featuredHero.id);
               }}
             >
               ▶ CONTINUE RUN
@@ -200,7 +222,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
               className="draft-launch-btn variant-skip title-secondary-btn"
               onClick={() => {
                 soundFx.playBell();
-                onStartNewRun();
+                onStartNewRun(featuredHero.id);
               }}
             >
               🔔 NEW RUN
@@ -212,7 +234,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             className="draft-launch-btn title-primary-btn"
             onClick={() => {
               soundFx.playBell();
-              onStartNewRun();
+              onStartNewRun(featuredHero.id);
             }}
           >
             🔔 RING THE BELL — PLAY

@@ -13,9 +13,15 @@ import {
   getOverworldNodeByEncounterId,
 } from '../data/catalogs';
 import { initBattle } from './battleEngine';
-import { createInitialOverworldState } from './overworldEngine';
+import {
+  createInitialOverworldState,
+  DEFAULT_OVERWORLD_LEADER_ID,
+  normalizeOverworldLeaderId,
+} from './overworldEngine';
 
-export function createInitialRun(): RunStateJSON {
+export function createInitialRun(
+  leaderKidId: string = DEFAULT_OVERWORLD_LEADER_ID
+): RunStateJSON {
   const squad: SquadMember[] = HERO_CATALOG.map((hero) => ({
     kidId: hero.id,
     name: hero.name,
@@ -29,7 +35,7 @@ export function createInitialRun(): RunStateJSON {
     runId: `run_${Date.now()}`,
     currentEncounterIndex: 0,
     squad,
-    overworld: createInitialOverworldState(),
+    overworld: createInitialOverworldState(undefined, leaderKidId),
     activeBattle: null,
     pendingBoosterPack: null,
     isRunComplete: false,
@@ -131,6 +137,20 @@ export function updateOverworldState(
   return {
     ...run,
     overworld,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function setOverworldLeader(
+  run: RunStateJSON,
+  kidId: string
+): RunStateJSON {
+  return {
+    ...run,
+    overworld: {
+      ...run.overworld,
+      leaderKidId: normalizeOverworldLeaderId(kidId),
+    },
     updatedAt: new Date().toISOString(),
   };
 }
@@ -298,6 +318,7 @@ export function deserializeRun(jsonString: string): RunStateJSON {
     overworld: {
       ...createInitialOverworldState(),
       ...overworld,
+      leaderKidId: normalizeOverworldLeaderId(overworld.leaderKidId),
       defeatedNodeIds: Array.isArray(overworld.defeatedNodeIds)
         ? overworld.defeatedNodeIds
         : [],

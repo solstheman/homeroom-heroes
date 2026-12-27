@@ -18,8 +18,11 @@ const GB_PALETTE: SpritePalette = {
   W: '#f7f3df',
   S: '#f5d0a9',
   D: '#d4a373',
+  F: '#c68652',
+  f: '#9c6236',
   R: '#d9383a',
   r: '#9e2326',
+  J: '#c95322',
   B: '#256bd4',
   b: '#184791',
   G: '#2a9d54',
@@ -29,6 +32,8 @@ const GB_PALETTE: SpritePalette = {
   y: '#c48914',
   P: '#7838c9',
   p: '#4d2285',
+  Q: '#f279a6',
+  q: '#c9507d',
   C: '#4b79b8',
   c: '#2d4d7a',
   T: '#c9b48a',
@@ -43,10 +48,13 @@ const GB_PALETTE: SpritePalette = {
   a: '#682131',
   O: '#b57b3d',
   o: '#7d5022',
+  U: '#5e3a22',
+  u: '#3f2616',
   E: '#23533a',
   e: '#163826',
   X: '#c8bfa6',
   x: '#a59b82',
+  Z: '#bfc4c9',
 };
 
 export function mirrorSpriteGrid(grid: SpriteGrid): SpriteGrid {
@@ -97,129 +105,410 @@ export function compileSpriteGrid(
   return rects;
 }
 
-const PLAYER_DOWN_0: SpriteGrid = [
+const LEO_DOWN_0: SpriteGrid = [
   '....KKKKKKKK....',
-  '...KRRRRRRRRK...',
-  '..KRRRRWWRRRRK..',
-  '..KRRRRRRRRRRK..',
+  '...KNNnnnnNNK...',
+  '..KNNNNNNNNNNK..',
   '..KKKKKKKKKKKK..',
-  '...KSSSSSSSSK...',
-  '...KSKSSSSKSK...',
+  '..KJJSSSSSSJJK..',
+  '..KJSKSSSSKSJK..',
   '...KSSSSSSSSK...',
   '....KDDDDDDK....',
-  '...KRRRRRRRRK...',
-  '..KSRRWWRRRRSK..',
-  '..KSRRRRRRRRSK..',
-  '...KKBBBBBBKK...',
-  '....KBBKKBBK....',
-  '....KBBKKBBK....',
+  '...KNNRRRRNNK...',
+  '..KSNNRRRRNNSK..',
+  '..KSNNNNNNNNSK..',
+  '...KNNNNNNNNK...',
+  '...KKbbbbbbKK...',
+  '....KbbKKbbK....',
+  '....KbbKKbbK....',
   '....KKKK.KKK....',
 ];
 
-const PLAYER_DOWN_1: SpriteGrid = [
+const LEO_DOWN_1: SpriteGrid = [
   '....KKKKKKKK....',
-  '...KRRRRRRRRK...',
-  '..KRRRRWWRRRRK..',
-  '..KRRRRRRRRRRK..',
+  '...KNNnnnnNNK...',
+  '..KNNNNNNNNNNK..',
   '..KKKKKKKKKKKK..',
-  '...KSSSSSSSSK...',
-  '...KSKSSSSKSK...',
+  '..KJJSSSSSSJJK..',
+  '..KJSKSSSSKSJK..',
   '...KSSSSSSSSK...',
   '....KDDDDDDK....',
-  '...KRRRRRRRRK...',
-  '..KSRRWWRRRRSK..',
-  '...KRRRRRRRRK...',
-  '...KKBBBBBBKK...',
-  '...KBBK..KBBK...',
-  '...KKK....KBBK..',
+  '...KNNRRRRNNK...',
+  '..KSNNRRRRNNSK..',
+  '...KNNNNNNNNK...',
+  '...KNNNNNNNNK...',
+  '...KKbbbbbbKK...',
+  '...KbbK..KbbK...',
+  '...KKK....KbbK..',
   '..........KKKK..',
 ];
 
-const PLAYER_UP_0: SpriteGrid = [
+const LEO_UP_0: SpriteGrid = [
   '....KKKKKKKK....',
-  '...KRRRRRRRRK...',
-  '..KRRRRRRRRRRK..',
-  '..KRRRRrrRRRRK..',
+  '...KNNnnnnNNK...',
+  '..KNNNNNNNNNNK..',
+  '..KNNNnnnnNNNK..',
   '..KKKKKKKKKKKK..',
-  '...KooooooooK...',
-  '...KooooooooK...',
+  '..KJJJJJJJJJJK..',
+  '...KJJJJJJJJK...',
   '....KKKKKKKK....',
-  '...KRRYYYYRRK...',
-  '..KSRRYyyYRRSK..',
-  '..KSRRYyyYRRSK..',
-  '...KRRYYYYRRK...',
-  '...KKBBBBBBKK...',
-  '....KBBKKBBK....',
-  '....KBBKKBBK....',
+  '...KNNRRRRNNK...',
+  '..KSNNRrrRNNSK..',
+  '..KSNNRrrRNNSK..',
+  '...KNNRRRRNNK...',
+  '...KKbbbbbbKK...',
+  '....KbbKKbbK....',
+  '....KbbKKbbK....',
   '....KKKK.KKK....',
 ];
 
-const PLAYER_UP_1: SpriteGrid = [
+const LEO_UP_1: SpriteGrid = [
   '....KKKKKKKK....',
-  '...KRRRRRRRRK...',
-  '..KRRRRRRRRRRK..',
-  '..KRRRRrrRRRRK..',
+  '...KNNnnnnNNK...',
+  '..KNNNNNNNNNNK..',
+  '..KNNNnnnnNNNK..',
   '..KKKKKKKKKKKK..',
-  '...KooooooooK...',
-  '...KooooooooK...',
+  '..KJJJJJJJJJJK..',
+  '...KJJJJJJJJK...',
   '....KKKKKKKK....',
-  '...KRRYYYYRRK...',
-  '..KSRRYyyYRRSK..',
-  '...KRRYYYYRRK...',
-  '...KRRYYYYRRK...',
-  '...KKBBBBBBKK...',
-  '...KBBK..KBBK...',
-  '...KKK....KBBK..',
+  '...KNNRRRRNNK...',
+  '..KSNNRrrRNNSK..',
+  '...KNNRRRRNNK...',
+  '...KNNRRRRNNK...',
+  '...KKbbbbbbKK...',
+  '...KbbK..KbbK...',
+  '...KKK....KbbK..',
   '..........KKKK..',
 ];
 
-const PLAYER_LEFT_0: SpriteGrid = [
+const LEO_LEFT_0: SpriteGrid = [
   '....KKKKKKKK....',
-  '...KRRRRRRRRK...',
-  '.KKKRRRRRRRRK...',
-  '.KRRRRRRRRRRK...',
-  '..KKKKKKKKKKK...',
-  '...KSSSSSSooK...',
-  '...KSKSSSSooK...',
-  '...KSSSSSSooK...',
-  '....KDDDDDKK....',
-  '...KRRRRRYYYK...',
-  '...KSRRRRYyyK...',
-  '...KSRRRRYyyK...',
-  '....KBBBBYYK....',
-  '....KBBKKBBK....',
-  '....KBBKKBBK....',
+  '...KNNnnnnNNK...',
+  '..KNNNNNNNNNNK..',
+  '..KKKKKKKKKKKK..',
+  '...KJSSSSSSJJK..',
+  '...KSKSSSSSJJK..',
+  '...KSSSSSSSJK...',
+  '....KDDDDDJK....',
+  '...KNNNNNRRRK...',
+  '...KSNNNNRrrK...',
+  '...KSNNNNRrrK...',
+  '....KbbbbRRK....',
+  '....KbbKKbbK....',
+  '....KbbKKbbK....',
+  '....KbbKKbbK....',
   '...KKKK..KKK....',
 ];
 
-const PLAYER_LEFT_1: SpriteGrid = [
+const LEO_LEFT_1: SpriteGrid = [
   '....KKKKKKKK....',
-  '...KRRRRRRRRK...',
-  '.KKKRRRRRRRRK...',
-  '.KRRRRRRRRRRK...',
-  '..KKKKKKKKKKK...',
-  '...KSSSSSSooK...',
-  '...KSKSSSSooK...',
-  '...KSSSSSSooK...',
-  '....KDDDDDKK....',
-  '...KRRRRRYYYK...',
-  '..KSRRRRRYyyK...',
-  '...KRRRRRYyyK...',
-  '....KBBBBYYK....',
-  '...KBBK..KBBK...',
-  '..KBBK....KBBK..',
+  '...KNNnnnnNNK...',
+  '..KNNNNNNNNNNK..',
+  '..KKKKKKKKKKKK..',
+  '...KJSSSSSSJJK..',
+  '...KSKSSSSSJJK..',
+  '...KSSSSSSSJK...',
+  '....KDDDDDJK....',
+  '...KNNNNNRRRK...',
+  '..KSNNNNNRrrK...',
+  '...KNNNNNRrrK...',
+  '....KbbbbRRK....',
+  '....KbbbbbbK....',
+  '...KbbK..KbbK...',
+  '..KbbK....KbbK..',
   '..KKK......KKK..',
 ];
 
-const PLAYER_RIGHT_0 = mirrorSpriteGrid(PLAYER_LEFT_0);
-const PLAYER_RIGHT_1 = mirrorSpriteGrid(PLAYER_LEFT_1);
+const MAYA_DOWN_0: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KUUUUUUUUK...',
+  '..KQQQQQQQQQQK..',
+  '.KKQqqqqqqqqQKK.',
+  '..KUFFFFFFFFUK..',
+  '..KUFKFFFFKFUK..',
+  '..KUUFFFFFFUUK..',
+  '..KUUffffffUUK..',
+  '...KBBQQQQBBK...',
+  '..KFBBQQQQBBFK..',
+  '..KFBBBBBBBBFK..',
+  '...KBBBBBBBBK...',
+  '...KKbbbbbbKK...',
+  '....KFFKKFFK....',
+  '....KQQKKQQK....',
+  '....KKKK.KKK....',
+];
 
-const PLAYER_GRIDS: Record<OverworldDirection, readonly [SpriteGrid, SpriteGrid]> = {
-  DOWN: [PLAYER_DOWN_0, PLAYER_DOWN_1],
-  UP: [PLAYER_UP_0, PLAYER_UP_1],
-  LEFT: [PLAYER_LEFT_0, PLAYER_LEFT_1],
-  RIGHT: [PLAYER_RIGHT_0, PLAYER_RIGHT_1],
+const MAYA_DOWN_1: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KUUUUUUUUK...',
+  '..KQQQQQQQQQQK..',
+  '.KKQqqqqqqqqQKK.',
+  '..KUFFFFFFFFUK..',
+  '..KUFKFFFFKFUK..',
+  '..KUUFFFFFFUUK..',
+  '..KUUffffffUUK..',
+  '...KBBQQQQBBK...',
+  '..KFBBQQQQBBFK..',
+  '...KBBBBBBBBK...',
+  '...KBBBBBBBBK...',
+  '...KKbbbbbbKK...',
+  '...KFFK..KFFK...',
+  '...KQQK...KQQK..',
+  '...KKK....KKKK..',
+];
+
+const MAYA_UP_0: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KUUUUUUUUK...',
+  '..KUUQQQQQQUUK..',
+  '..KUUUUUUUUUUK..',
+  '..KUUUUUUUUUUK..',
+  '..KUUUuuuuUUUK..',
+  '..KUUUUUUUUUUK..',
+  '...KUUUUUUUUK...',
+  '...KBBYYYYBBK...',
+  '..KFBBYyyYBBFK..',
+  '..KFBBYyyYBBFK..',
+  '...KBBYYYYBBK...',
+  '...KKbbbbbbKK...',
+  '....KFFKKFFK....',
+  '....KQQKKQQK....',
+  '....KKKK.KKK....',
+];
+
+const MAYA_UP_1: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KUUUUUUUUK...',
+  '..KUUQQQQQQUUK..',
+  '..KUUUUUUUUUUK..',
+  '..KUUUUUUUUUUK..',
+  '..KUUUuuuuUUUK..',
+  '..KUUUUUUUUUUK..',
+  '...KUUUUUUUUK...',
+  '...KBBYYYYBBK...',
+  '..KFBBYyyYBBFK..',
+  '...KBBYYYYBBK...',
+  '...KBBYYYYBBK...',
+  '...KKbbbbbbKK...',
+  '...KFFK..KFFK...',
+  '...KQQK...KQQK..',
+  '...KKK....KKKK..',
+];
+
+const MAYA_LEFT_0: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KUUUUUUUUK...',
+  '.KKQQQQQQUUUUK..',
+  '.KqqqqqqQUUUUK..',
+  '...KFFFFFFUUUK..',
+  '...KFKFFFFUUUK..',
+  '...KFFFFFFUUUK..',
+  '....KffffUUUK...',
+  '...KBBBBBYYYK...',
+  '...KFBBBQYyyK...',
+  '...KFBBBQYyyK...',
+  '....KbbbbYYK....',
+  '....KFFKKFFK....',
+  '....KFFKKFFK....',
+  '....KQQKKQQK....',
+  '...KKKK..KKK....',
+];
+
+const MAYA_LEFT_1: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KUUUUUUUUK...',
+  '.KKQQQQQQUUUUK..',
+  '.KqqqqqqQUUUUK..',
+  '...KFFFFFFUUUK..',
+  '...KFKFFFFUUUK..',
+  '...KFFFFFFUUUK..',
+  '....KffffUUUK...',
+  '...KBBBBBYYYK...',
+  '..KFBBBBQYyyK...',
+  '...KBBBBQYyyK...',
+  '....KbbbbYYK....',
+  '....KbbbbbbK....',
+  '...KFFK..KFFK...',
+  '..KQQK....KQQK..',
+  '..KKK......KKK..',
+];
+
+const SAM_DOWN_0: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KooooooooK...',
+  '..KooOooooOooK..',
+  '..KooooooooooK..',
+  '...KSSSSSSSSK...',
+  '..KKWKKSSKKWKK..',
+  '..KKWKKSSKKWKK..',
+  '...KSSSWWSSSK...',
+  '...KGGGGGGGGK...',
+  '..KSGGZZZZGGSK..',
+  '..KSGGZZZZGGSK..',
+  '...KGGGGGGGGK...',
+  '...KKNNNNNNKK...',
+  '....KNNKKNNK....',
+  '....KGGKKGGK....',
+  '....KKKK.KKK....',
+];
+
+const SAM_DOWN_1: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KooooooooK...',
+  '..KooOooooOooK..',
+  '..KooooooooooK..',
+  '...KSSSSSSSSK...',
+  '..KKWKKSSKKWKK..',
+  '..KKWKKSSKKWKK..',
+  '...KSSSWWSSSK...',
+  '...KGGGGGGGGK...',
+  '..KSGGZZZZGGSK..',
+  '...KGGGGGGGGK...',
+  '...KGGGGGGGGK...',
+  '...KKNNNNNNKK...',
+  '...KNNK..KNNK...',
+  '...KGGK...KGGK..',
+  '...KKK....KKKK..',
+];
+
+const SAM_UP_0: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KooooooooK...',
+  '..KooOooooOooK..',
+  '..KooooooooooK..',
+  '..KooooooooooK..',
+  '...KooooooooK...',
+  '...KooOoooOoK...',
+  '....KKKKKKKK....',
+  '...KGGZZZZGGK...',
+  '..KSGGZxxZGGSK..',
+  '..KSGGZxxZGGSK..',
+  '...KGGZZZZGGK...',
+  '...KKNNNNNNKK...',
+  '....KNNKKNNK....',
+  '....KGGKKGGK....',
+  '....KKKK.KKK....',
+];
+
+const SAM_UP_1: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KooooooooK...',
+  '..KooOooooOooK..',
+  '..KooooooooooK..',
+  '..KooooooooooK..',
+  '...KooooooooK...',
+  '...KooOoooOoK...',
+  '....KKKKKKKK....',
+  '...KGGZZZZGGK...',
+  '..KSGGZxxZGGSK..',
+  '...KGGZZZZGGK...',
+  '...KGGZZZZGGK...',
+  '...KKNNNNNNKK...',
+  '...KNNK..KNNK...',
+  '...KGGK...KGGK..',
+  '...KKK....KKKK..',
+];
+
+const SAM_LEFT_0: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KooooooooK...',
+  '..KooOooooOooK..',
+  '..KooooooooooK..',
+  '...KSSSSSSooK...',
+  '..KKWKKSSSooK...',
+  '..KKWKKSSSooK...',
+  '....KDDDDDKK....',
+  '...KGGGGGZZZK...',
+  '...KSGGGGZxxK...',
+  '...KSGGGGZxxK...',
+  '....KNNNNZZK....',
+  '....KNNKKNNK....',
+  '....KNNKKNNK....',
+  '....KGGKKGGK....',
+  '...KKKK..KKK....',
+];
+
+const SAM_LEFT_1: SpriteGrid = [
+  '....KKKKKKKK....',
+  '...KooooooooK...',
+  '..KooOooooOooK..',
+  '..KooooooooooK..',
+  '...KSSSSSSooK...',
+  '..KKWKKSSSooK...',
+  '..KKWKKSSSooK...',
+  '....KDDDDDKK....',
+  '...KGGGGGZZZK...',
+  '..KSGGGGGZxxK...',
+  '...KGGGGGZxxK...',
+  '....KNNNNZZK....',
+  '....KNNNNNNK....',
+  '...KNNK..KNNK...',
+  '..KGGK....KGGK..',
+  '..KKK......KKK..',
+];
+
+type DirectionalSpriteGrids = Record<
+  OverworldDirection,
+  readonly [SpriteGrid, SpriteGrid]
+>;
+
+type CompiledDirectionalSprites = Record<
+  OverworldDirection,
+  readonly [PixelRect[], PixelRect[]]
+>;
+
+function buildHeroDirectionalGrids(
+  down: readonly [SpriteGrid, SpriteGrid],
+  up: readonly [SpriteGrid, SpriteGrid],
+  left: readonly [SpriteGrid, SpriteGrid]
+): DirectionalSpriteGrids {
+  return {
+    DOWN: down,
+    UP: up,
+    LEFT: left,
+    RIGHT: [mirrorSpriteGrid(left[0]), mirrorSpriteGrid(left[1])],
+  };
+}
+
+function compileDirectionalGrids(
+  grids: DirectionalSpriteGrids
+): CompiledDirectionalSprites {
+  return {
+    DOWN: [compileSpriteGrid(grids.DOWN[0]), compileSpriteGrid(grids.DOWN[1])],
+    UP: [compileSpriteGrid(grids.UP[0]), compileSpriteGrid(grids.UP[1])],
+    LEFT: [compileSpriteGrid(grids.LEFT[0]), compileSpriteGrid(grids.LEFT[1])],
+    RIGHT: [
+      compileSpriteGrid(grids.RIGHT[0]),
+      compileSpriteGrid(grids.RIGHT[1]),
+    ],
+  };
+}
+
+const HERO_PLAYER_GRIDS: Record<string, DirectionalSpriteGrids> = {
+  leo: buildHeroDirectionalGrids(
+    [LEO_DOWN_0, LEO_DOWN_1],
+    [LEO_UP_0, LEO_UP_1],
+    [LEO_LEFT_0, LEO_LEFT_1]
+  ),
+  maya: buildHeroDirectionalGrids(
+    [MAYA_DOWN_0, MAYA_DOWN_1],
+    [MAYA_UP_0, MAYA_UP_1],
+    [MAYA_LEFT_0, MAYA_LEFT_1]
+  ),
+  sam: buildHeroDirectionalGrids(
+    [SAM_DOWN_0, SAM_DOWN_1],
+    [SAM_UP_0, SAM_UP_1],
+    [SAM_LEFT_0, SAM_LEFT_1]
+  ),
 };
+
+const COMPILED_HERO_SPRITES: Record<string, CompiledDirectionalSprites> =
+  Object.fromEntries(
+    Object.entries(HERO_PLAYER_GRIDS).map(([kidId, grids]) => [
+      kidId,
+      compileDirectionalGrids(grids),
+    ])
+  );
 
 const NPC_HALL_PATROL: SpriteGrid = [
   '....KKKKKKKK....',
@@ -526,28 +815,6 @@ const TILE_GRIDS: Record<OverworldTileType, SpriteGrid> = {
   chalkboard: TILE_CHALKBOARD,
 };
 
-const COMPILED_PLAYER_SPRITES: Record<
-  OverworldDirection,
-  readonly [PixelRect[], PixelRect[]]
-> = {
-  DOWN: [
-    compileSpriteGrid(PLAYER_GRIDS.DOWN[0]),
-    compileSpriteGrid(PLAYER_GRIDS.DOWN[1]),
-  ],
-  UP: [
-    compileSpriteGrid(PLAYER_GRIDS.UP[0]),
-    compileSpriteGrid(PLAYER_GRIDS.UP[1]),
-  ],
-  LEFT: [
-    compileSpriteGrid(PLAYER_GRIDS.LEFT[0]),
-    compileSpriteGrid(PLAYER_GRIDS.LEFT[1]),
-  ],
-  RIGHT: [
-    compileSpriteGrid(PLAYER_GRIDS.RIGHT[0]),
-    compileSpriteGrid(PLAYER_GRIDS.RIGHT[1]),
-  ],
-};
-
 const COMPILED_NPC_SPRITES: Record<string, PixelRect[]> = Object.fromEntries(
   Object.entries(NPC_GRIDS).map(([id, grid]) => [id, compileSpriteGrid(grid)])
 );
@@ -569,9 +836,11 @@ const COMPILED_TILE_SPRITES: Record<OverworldTileType, PixelRect[]> = {
 
 export function getPlayerSpriteRects(
   facing: OverworldDirection,
-  stepFrame: 0 | 1
+  stepFrame: 0 | 1,
+  kidId = 'leo'
 ): PixelRect[] {
-  return COMPILED_PLAYER_SPRITES[facing][stepFrame];
+  const heroSprites = COMPILED_HERO_SPRITES[kidId] ?? COMPILED_HERO_SPRITES.leo;
+  return heroSprites[facing][stepFrame];
 }
 
 export function getNpcSpriteRects(nodeId: string): PixelRect[] {
@@ -586,10 +855,16 @@ export function getAllTileGrids(): Readonly<Record<OverworldTileType, SpriteGrid
   return TILE_GRIDS;
 }
 
-export function getAllPlayerGrids(): Readonly<
-  Record<OverworldDirection, readonly [SpriteGrid, SpriteGrid]>
+export function getAllPlayerGrids(
+  kidId = 'leo'
+): Readonly<Record<OverworldDirection, readonly [SpriteGrid, SpriteGrid]>> {
+  return HERO_PLAYER_GRIDS[kidId] ?? HERO_PLAYER_GRIDS.leo;
+}
+
+export function getAllHeroPlayerGrids(): Readonly<
+  Record<string, Readonly<Record<OverworldDirection, readonly [SpriteGrid, SpriteGrid]>>>
 > {
-  return PLAYER_GRIDS;
+  return HERO_PLAYER_GRIDS;
 }
 
 export function getAllNpcGrids(): Readonly<Record<string, SpriteGrid>> {

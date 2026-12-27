@@ -384,6 +384,7 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
                   {isPlayer && (
                     <div className="ow-player-marker">
                       <OverworldPlayerSprite
+                        kidId={run.overworld.leaderKidId}
                         facing={playerFacing}
                         stepFrame={stepFrame}
                         className="ow-player-svg"
