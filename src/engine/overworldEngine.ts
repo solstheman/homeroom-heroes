@@ -10,6 +10,75 @@ import {
 import { HERO_CATALOG, OVERWORLD_MAP } from '../data/catalogs';
 
 export const DEFAULT_OVERWORLD_LEADER_ID = 'leo';
+export const OVERWORLD_CAMERA_WIDTH = 9;
+export const OVERWORLD_CAMERA_HEIGHT = 9;
+
+export interface VisibleViewportTile {
+  viewX: number;
+  viewY: number;
+  worldX: number;
+  worldY: number;
+  tileType: OverworldTileType;
+  isInBounds: boolean;
+  isPlayer: boolean;
+  node: OverworldEncounterNode | null;
+}
+
+export function getCameraOrigin(
+  playerPosition: GridPosition,
+  viewportWidth = OVERWORLD_CAMERA_WIDTH,
+  viewportHeight = OVERWORLD_CAMERA_HEIGHT
+): GridPosition {
+  return {
+    x: playerPosition.x - Math.floor(viewportWidth / 2),
+    y: playerPosition.y - Math.floor(viewportHeight / 2),
+  };
+}
+
+export function getTileAtOrDefault(
+  map: OverworldMapDefinition,
+  pos: GridPosition,
+  fallback: OverworldTileType = 'wall'
+): OverworldTileType {
+  if (!isWithinMapBounds(map, pos)) return fallback;
+  return map.tiles[pos.y]?.[pos.x] ?? fallback;
+}
+
+export function getVisibleViewportTiles(
+  map: OverworldMapDefinition,
+  playerPosition: GridPosition,
+  viewportWidth = OVERWORLD_CAMERA_WIDTH,
+  viewportHeight = OVERWORLD_CAMERA_HEIGHT
+): VisibleViewportTile[] {
+  const origin = getCameraOrigin(playerPosition, viewportWidth, viewportHeight);
+  const cells: VisibleViewportTile[] = [];
+
+  for (let viewY = 0; viewY < viewportHeight; viewY++) {
+    for (let viewX = 0; viewX < viewportWidth; viewX++) {
+      const worldX = origin.x + viewX;
+      const worldY = origin.y + viewY;
+      const worldPos: GridPosition = { x: worldX, y: worldY };
+      const inBounds = isWithinMapBounds(map, worldPos);
+      const tileType = getTileAtOrDefault(map, worldPos, 'wall');
+      const node = inBounds ? getNodeAtPosition(map, worldPos) : null;
+      const isPlayer =
+        worldX === playerPosition.x && worldY === playerPosition.y;
+
+      cells.push({
+        viewX,
+        viewY,
+        worldX,
+        worldY,
+        tileType,
+        isInBounds: inBounds,
+        isPlayer,
+        node,
+      });
+    }
+  }
+
+  return cells;
+}
 
 export function normalizeOverworldLeaderId(kidId?: string | null): string {
   if (kidId && HERO_CATALOG.some((h) => h.id === kidId)) {

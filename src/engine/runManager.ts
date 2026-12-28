@@ -9,6 +9,7 @@ import {
   HERO_CATALOG,
   ENCOUNTER_CATALOG,
   CARD_CATALOG,
+  OVERWORLD_MAP,
   getOverworldNodeById,
   getOverworldNodeByEncounterId,
 } from '../data/catalogs';
@@ -16,6 +17,7 @@ import { initBattle } from './battleEngine';
 import {
   createInitialOverworldState,
   DEFAULT_OVERWORLD_LEADER_ID,
+  isTilePassable,
   normalizeOverworldLeaderId,
 } from './overworldEngine';
 
@@ -313,11 +315,17 @@ export function deserializeRun(jsonString: string): RunStateJSON {
     throw new Error('Invalid RunStateJSON format.');
   }
   const overworld = parsed.overworld ?? createInitialOverworldState();
+  const safePlayerPosition =
+    overworld.playerPosition &&
+    isTilePassable(OVERWORLD_MAP, overworld.playerPosition)
+      ? overworld.playerPosition
+      : { ...OVERWORLD_MAP.startPosition };
   return {
     ...parsed,
     overworld: {
       ...createInitialOverworldState(),
       ...overworld,
+      playerPosition: safePlayerPosition,
       leaderKidId: normalizeOverworldLeaderId(overworld.leaderKidId),
       defeatedNodeIds: Array.isArray(overworld.defeatedNodeIds)
         ? overworld.defeatedNodeIds

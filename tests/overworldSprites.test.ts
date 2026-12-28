@@ -268,14 +268,13 @@ describe('Overworld pixel sprite components, TitleScreen picker & OverworldScree
     expect(awayHtml).toContain('ow-tile-svg');
     expect(awayHtml).toContain('ow-player-svg');
     expect(awayHtml).toContain('aria-label="Sam facing up"');
-    expect(awayHtml).toContain('ow-npc-svg');
     expect(awayHtml).toContain('ow-legend-sprite');
     expect(awayHtml).not.toContain('ow-alert-bubble');
 
     const nextToHallPatrol = updateOverworldState(samRun, {
       ...samRun.overworld,
-      playerPosition: { x: 8, y: 3 },
-      playerFacing: 'UP',
+      playerPosition: { x: 16, y: 13 },
+      playerFacing: 'RIGHT',
     });
     const adjacentHtml = renderToStaticMarkup(
       React.createElement(OverworldScreen, {
@@ -288,6 +287,7 @@ describe('Overworld pixel sprite components, TitleScreen picker & OverworldScree
         onReturnToTitle: () => {},
       })
     );
+    expect(adjacentHtml).toContain('ow-npc-svg');
     expect(adjacentHtml).toContain('ow-alert-bubble');
     expect(adjacentHtml).toContain('ow-action-sprite');
   });

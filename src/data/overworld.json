@@ -1,67 +1,79 @@
 {
   "id": "westbrook_middle",
   "name": "Westbrook Middle",
-  "width": 11,
-  "height": 11,
+  "width": 21,
+  "height": 23,
   "startPosition": {
-    "x": 5,
-    "y": 9
+    "x": 10,
+    "y": 20
   },
   "tiles": [
-    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
-    ["wall", "chalkboard", "chalkboard", "wall", "carpet", "carpet", "carpet", "wall", "locker", "locker", "wall"],
-    ["wall", "floor", "floor", "wall", "carpet", "carpet", "carpet", "wall", "hallway", "hallway", "wall"],
-    ["wall", "desk", "floor", "wall", "wall", "door", "wall", "wall", "hallway", "hallway", "wall"],
-    ["wall", "floor", "floor", "door", "hallway", "hallway", "hallway", "door", "hallway", "locker", "wall"],
-    ["wall", "desk", "floor", "wall", "hallway", "hallway", "hallway", "wall", "hallway", "hallway", "wall"],
-    ["wall", "wall", "door", "wall", "hallway", "hallway", "hallway", "wall", "door", "wall", "wall"],
-    ["wall", "grass", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "grass", "wall"],
-    ["wall", "grass", "courtyard", "grass", "courtyard", "courtyard", "courtyard", "grass", "courtyard", "grass", "wall"],
-    ["wall", "grass", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "grass", "wall"],
-    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"]
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "desk", "carpet", "carpet", "carpet", "carpet", "carpet", "desk", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "carpet", "carpet", "carpet", "carpet", "carpet", "carpet", "carpet", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "carpet", "carpet", "carpet", "carpet", "carpet", "carpet", "carpet", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "door", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "locker", "hallway", "hallway", "hallway", "locker", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "chalkboard", "chalkboard", "chalkboard", "chalkboard", "wall", "wall", "locker", "hallway", "hallway", "hallway", "locker", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "floor", "floor", "floor", "floor", "floor", "wall", "wall", "wall", "hallway", "hallway", "hallway", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "floor", "floor", "floor", "floor", "floor", "door", "hallway", "hallway", "hallway", "hallway", "hallway", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "desk", "floor", "floor", "desk", "floor", "wall", "hallway", "hallway", "hallway", "hallway", "hallway", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "floor", "floor", "floor", "floor", "floor", "wall", "wall", "wall", "hallway", "hallway", "hallway", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "locker", "hallway", "hallway", "hallway", "wall", "locker", "locker", "locker", "locker", "locker", "locker", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "locker", "hallway", "hallway", "hallway", "door", "hallway", "hallway", "hallway", "hallway", "hallway", "hallway", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "locker", "hallway", "hallway", "hallway", "hallway", "hallway", "hallway", "hallway", "hallway", "hallway", "hallway", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "hallway", "hallway", "hallway", "wall", "locker", "locker", "locker", "hallway", "hallway", "hallway", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "hallway", "hallway", "hallway", "locker", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "grass", "grass", "grass", "grass", "grass", "grass", "wall", "wall", "hallway", "hallway", "hallway", "locker", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "grass", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "door", "hallway", "hallway", "hallway", "hallway", "locker", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "grass", "courtyard", "courtyard", "courtyard", "courtyard", "courtyard", "door", "hallway", "hallway", "hallway", "hallway", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "grass", "grass", "courtyard", "courtyard", "courtyard", "grass", "wall", "grass", "courtyard", "courtyard", "courtyard", "grass", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "grass", "courtyard", "courtyard", "courtyard", "grass", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "grass", "grass", "grass", "grass", "grass", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"],
+    ["wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall", "wall"]
   ],
   "areas": [
     {
       "id": "main_office",
       "name": "Principal's Office",
-      "subtitle": "Administrative Wing",
+      "subtitle": "North Wing • Final Boss",
       "accentColor": "#d9383a",
-      "bounds": { "x": 4, "y": 1, "width": 3, "height": 3 }
+      "bounds": { "x": 7, "y": 1, "width": 7, "height": 4 }
     },
     {
       "id": "math_lab",
       "name": "Math Lab",
-      "subtitle": "Room 204 • Chess & Calculus",
+      "subtitle": "West Wing • Room 204",
       "accentColor": "#256bd4",
-      "bounds": { "x": 1, "y": 1, "width": 3, "height": 5 }
+      "bounds": { "x": 1, "y": 6, "width": 8, "height": 5 }
     },
     {
       "id": "main_hallway",
       "name": "East Hallway",
-      "subtitle": "Lockers & Hall Passes",
+      "subtitle": "East Wing • Lockers & Patrol",
       "accentColor": "#e69d12",
-      "bounds": { "x": 7, "y": 1, "width": 3, "height": 5 }
+      "bounds": { "x": 12, "y": 11, "width": 8, "height": 4 }
     },
     {
       "id": "central_corridor",
-      "name": "Central Hall",
-      "subtitle": "Main Crossroads",
+      "name": "Main Hallway",
+      "subtitle": "Central Spine • Branching Wings",
       "accentColor": "#7838c9",
-      "bounds": { "x": 4, "y": 4, "width": 3, "height": 3 }
+      "bounds": { "x": 8, "y": 5, "width": 5, "height": 14 }
     },
     {
       "id": "bike_racks",
       "name": "Bike Racks",
-      "subtitle": "West Courtyard",
+      "subtitle": "Southwest Courtyard",
       "accentColor": "#c83e18",
-      "bounds": { "x": 1, "y": 7, "width": 3, "height": 3 }
+      "bounds": { "x": 1, "y": 16, "width": 7, "height": 4 }
     },
     {
       "id": "schoolyard",
       "name": "Schoolyard",
-      "subtitle": "Homeroom Plaza",
+      "subtitle": "South Entrance Plaza",
       "accentColor": "#1e8e4e",
-      "bounds": { "x": 4, "y": 7, "width": 6, "height": 3 }
+      "bounds": { "x": 8, "y": 19, "width": 5, "height": 3 }
     }
   ],
   "nodes": [
@@ -71,8 +83,8 @@
       "areaId": "main_hallway",
       "label": "Hall Patrol",
       "icon": "🦺",
-      "x": 8,
-      "y": 2,
+      "x": 17,
+      "y": 13,
       "isBoss": false,
       "repeatable": true
     },
@@ -82,8 +94,8 @@
       "areaId": "math_lab",
       "label": "Math Club",
       "icon": "📐",
-      "x": 2,
-      "y": 2,
+      "x": 3,
+      "y": 7,
       "isBoss": false,
       "repeatable": true
     },
@@ -93,8 +105,8 @@
       "areaId": "bike_racks",
       "label": "Bullies",
       "icon": "🥊",
-      "x": 2,
-      "y": 8,
+      "x": 3,
+      "y": 18,
       "isBoss": false,
       "repeatable": true
     },
@@ -104,7 +116,7 @@
       "areaId": "main_office",
       "label": "Principal",
       "icon": "👑",
-      "x": 5,
+      "x": 10,
       "y": 1,
       "isBoss": true,
       "repeatable": false

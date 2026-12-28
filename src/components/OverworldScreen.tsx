@@ -21,6 +21,9 @@ import {
   getDirectionBetween,
   getNodeAtPosition,
   getUniqueClearedCount,
+  getVisibleViewportTiles,
+  OVERWORLD_CAMERA_HEIGHT,
+  OVERWORLD_CAMERA_WIDTH,
   stepOverworldPlayer,
 } from '../engine/overworldEngine';
 import {
@@ -48,7 +51,7 @@ interface OverworldScreenProps {
   onReturnToTitle: () => void;
 }
 
-const STEP_INTERVAL_MS = 95;
+const STEP_INTERVAL_MS = 80;
 
 export const OverworldScreen: React.FC<OverworldScreenProps> = ({
   run,
@@ -288,6 +291,12 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
   ]);
 
   const walkKeys = new Set(walkQueue.map((p) => `${p.x},${p.y}`));
+  const viewportTiles = getVisibleViewportTiles(
+    map,
+    playerPosition,
+    OVERWORLD_CAMERA_WIDTH,
+    OVERWORLD_CAMERA_HEIGHT
+  );
   const activeDeckMember =
     run.squad.find((m) => m.kidId === activeDeckKidId) || run.squad[0];
   const activeDeckHero = HERO_CATALOG.find(
@@ -406,59 +415,63 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
         <div
           className="overworld-grid"
           style={{
-            gridTemplateColumns: `repeat(${map.width}, 1fr)`,
-            gridTemplateRows: `repeat(${map.height}, 1fr)`,
+            gridTemplateColumns: `repeat(${OVERWORLD_CAMERA_WIDTH}, 1fr)`,
+            gridTemplateRows: `repeat(${OVERWORLD_CAMERA_HEIGHT}, 1fr)`,
           }}
           role="grid"
           aria-label={`${map.name} overworld map`}
         >
-          {map.tiles.map((row, y) =>
-            row.map((tileType, x) => {
-              const isPlayer =
-                playerPosition.x === x && playerPosition.y === y;
-              const node = getNodeAtPosition(map, { x, y });
-              const isPathStep = walkKeys.has(`${x},${y}`);
-              const tileLabel = node
-                ? `${node.label} encounter at ${x},${y}`
-                : isPlayer
-                  ? `Player at ${x},${y}`
-                  : `${tileType} tile at ${x},${y}`;
+          {viewportTiles.map((cell) => {
+            const isPathStep =
+              cell.isInBounds && walkKeys.has(`${cell.worldX},${cell.worldY}`);
+            const tileLabel = cell.node
+              ? `${cell.node.label} encounter at ${cell.worldX},${cell.worldY}`
+              : cell.isPlayer
+                ? `Player at ${cell.worldX},${cell.worldY}`
+                : `${cell.tileType} tile at ${cell.worldX},${cell.worldY}`;
 
-              return (
-                <button
-                  key={`${x}-${y}`}
-                  type="button"
-                  className={`ow-tile tile-${tileType} ${
-                    node ? 'has-node' : ''
-                  } ${isPlayer ? 'has-player' : ''} ${
-                    isPathStep ? 'is-path-step' : ''
-                  }`}
-                  onClick={() => handleTileClick(x, y)}
-                  aria-label={tileLabel}
-                  title={node ? `${node.label} (Tap to walk & battle)` : undefined}
-                >
-                  <OverworldTileSprite tileType={tileType} />
+            return (
+              <button
+                key={`${cell.viewX}-${cell.viewY}`}
+                type="button"
+                className={`ow-tile tile-${cell.tileType} ${
+                  cell.node ? 'has-node' : ''
+                } ${cell.isPlayer ? 'has-player' : ''} ${
+                  isPathStep ? 'is-path-step' : ''
+                }`}
+                onClick={() => {
+                  if (cell.isInBounds) {
+                    handleTileClick(cell.worldX, cell.worldY);
+                  }
+                }}
+                aria-label={tileLabel}
+                title={
+                  cell.node
+                    ? `${cell.node.label} (Tap to walk & battle)`
+                    : undefined
+                }
+              >
+                <OverworldTileSprite tileType={cell.tileType} />
 
-                  {isPathStep && !isPlayer && !node && (
-                    <span className="ow-path-dot" aria-hidden="true" />
-                  )}
+                {isPathStep && !cell.isPlayer && !cell.node && (
+                  <span className="ow-path-dot" aria-hidden="true" />
+                )}
 
-                  {node && renderNodeMarker(node)}
+                {cell.node && renderNodeMarker(cell.node)}
 
-                  {isPlayer && (
-                    <div className="ow-player-marker">
-                      <OverworldPlayerSprite
-                        kidId={run.overworld.leaderKidId}
-                        facing={playerFacing}
-                        stepFrame={stepFrame}
-                        className="ow-player-svg"
-                      />
-                    </div>
-                  )}
-                </button>
-              );
-            })
-          )}
+                {cell.isPlayer && (
+                  <div className="ow-player-marker">
+                    <OverworldPlayerSprite
+                      kidId={run.overworld.leaderKidId}
+                      facing={playerFacing}
+                      stepFrame={stepFrame}
+                      className="ow-player-svg"
+                    />
+                  </div>
+                )}
+              </button>
+            );
+          })}
         </div>
 
         <div className="ow-legend-strip">
