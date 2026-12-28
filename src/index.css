@@ -2996,7 +2996,7 @@ body {
 .overworld-controls-dock {
   flex-shrink: 0;
   display: grid;
-  grid-template-columns: 118px 1fr;
+  grid-template-columns: 1fr 118px;
   gap: 10px;
   align-items: stretch;
   padding: 10px 12px 12px 12px;
@@ -3011,6 +3011,8 @@ body {
   gap: 3px;
   align-self: center;
   justify-self: center;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .ow-dpad-spacer {
@@ -3028,6 +3030,8 @@ body {
   font-size: 0.85rem;
   font-weight: 700;
   cursor: pointer;
+  touch-action: none;
+  -webkit-touch-callout: none;
 }
 
 .ow-dpad-btn {
@@ -3035,9 +3039,11 @@ body {
   color: var(--hud-text);
 }
 
-.ow-dpad-btn:active {
+.ow-dpad-btn:active,
+.ow-dpad-btn.is-pressed {
   transform: translate(1px, 1px);
   box-shadow: 1px 1px 0 var(--ink);
+  background: #2b3556;
 }
 
 .ow-dpad-center {

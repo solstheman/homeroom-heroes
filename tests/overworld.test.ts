@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import {
   OVERWORLD_MAP,
   ENCOUNTER_CATALOG,
@@ -34,6 +34,11 @@ import {
   updateOverworldState,
 } from '../src/engine/runManager';
 import type { OverworldMapDefinition } from '../src/models/types';
+import {
+  createDpadHoldController,
+  DPAD_INITIAL_REPEAT_DELAY_MS,
+  DPAD_REPEAT_INTERVAL_MS,
+} from '../src/engine/dpadRepeat';
 import { OverworldScreen } from '../src/components/OverworldScreen';
 import { PackDraftScreen } from '../src/components/PackDraftScreen';
 import { VictoryDefeatModal } from '../src/components/VictoryDefeatModal';
@@ -374,7 +379,10 @@ describe('Overworld UI rendering', () => {
     expect(exploreHtml).toContain('Math Club');
     expect(exploreHtml).toContain('Bullies');
     expect(exploreHtml).toContain('Principal');
-    expect(exploreHtml).toContain('Walk with D-Pad');
+    expect(exploreHtml).toContain('Hold D-Pad');
+    expect(exploreHtml.indexOf('ow-action-card')).toBeLessThan(
+      exploreHtml.indexOf('ow-dpad')
+    );
 
     const nearBoss = updateOverworldState(initial, {
       ...initial.overworld,
@@ -538,5 +546,97 @@ describe('Overworld UI rendering', () => {
     );
     expect(completeHtml).toContain('❤️ 8 HP');
     expect(completeHtml).not.toContain('DEF');
+  });
+});
+
+describe('D-pad hold-to-move repeat controller', () => {
+  it('moves immediately on press, repeats while held, and stops cleanly on release', () => {
+    vi.useFakeTimers();
+    try {
+      const steps: Array<{ dir: string; isRepeat: boolean }> = [];
+      const controller = createDpadHoldController((dir, isRepeat) => {
+        steps.push({ dir, isRepeat });
+        return true;
+      });
+
+      controller.start('UP');
+      expect(controller.getActiveDirection()).toBe('UP');
+      expect(steps).toEqual([{ dir: 'UP', isRepeat: false }]);
+
+      vi.advanceTimersByTime(DPAD_INITIAL_REPEAT_DELAY_MS - 1);
+      expect(steps).toHaveLength(1);
+
+      vi.advanceTimersByTime(1);
+      expect(steps).toHaveLength(2);
+      expect(steps[1]).toEqual({ dir: 'UP', isRepeat: true });
+
+      vi.advanceTimersByTime(DPAD_REPEAT_INTERVAL_MS * 3);
+      expect(steps).toHaveLength(5);
+
+      controller.stop();
+      expect(controller.getActiveDirection()).toBeNull();
+      vi.advanceTimersByTime(1000);
+      expect(steps).toHaveLength(5);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('handles quick tap without repeating, direction switching, wall/NPC auto-stop, and redundant stops', () => {
+    vi.useFakeTimers();
+    try {
+      const steps: string[] = [];
+      let allowMove = true;
+      const controller = createDpadHoldController((dir) => {
+        steps.push(dir);
+        return allowMove;
+      });
+
+      controller.stop();
+      expect(controller.getActiveDirection()).toBeNull();
+
+      controller.start('LEFT');
+      vi.advanceTimersByTime(50);
+      controller.stop();
+      vi.advanceTimersByTime(500);
+      expect(steps).toEqual(['LEFT']);
+
+      controller.start('UP');
+      vi.advanceTimersByTime(DPAD_INITIAL_REPEAT_DELAY_MS);
+      controller.start('RIGHT');
+      expect(controller.getActiveDirection()).toBe('RIGHT');
+      vi.advanceTimersByTime(DPAD_INITIAL_REPEAT_DELAY_MS + DPAD_REPEAT_INTERVAL_MS);
+      expect(steps).toEqual(['LEFT', 'UP', 'UP', 'RIGHT', 'RIGHT', 'RIGHT']);
+
+      allowMove = false;
+      vi.advanceTimersByTime(DPAD_REPEAT_INTERVAL_MS);
+      expect(controller.getActiveDirection()).toBeNull();
+      vi.advanceTimersByTime(1000);
+      expect(steps).toEqual([
+        'LEFT',
+        'UP',
+        'UP',
+        'RIGHT',
+        'RIGHT',
+        'RIGHT',
+        'RIGHT',
+      ]);
+
+      controller.start('DOWN');
+      expect(controller.getActiveDirection()).toBeNull();
+      vi.advanceTimersByTime(500);
+      expect(steps).toEqual([
+        'LEFT',
+        'UP',
+        'UP',
+        'RIGHT',
+        'RIGHT',
+        'RIGHT',
+        'RIGHT',
+        'DOWN',
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

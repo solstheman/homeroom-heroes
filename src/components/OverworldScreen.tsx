@@ -23,6 +23,10 @@ import {
   getUniqueClearedCount,
   stepOverworldPlayer,
 } from '../engine/overworldEngine';
+import {
+  createDpadHoldController,
+  DpadHoldController,
+} from '../engine/dpadRepeat';
 import { soundFx } from '../engine/audio';
 import { KidAvatar } from './KidAvatar';
 import { GameCard } from './GameCard';
@@ -58,6 +62,9 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
 }) => {
   const [walkQueue, setWalkQueue] = useState<GridPosition[]>([]);
   const [stepFrame, setStepFrame] = useState<0 | 1>(0);
+  const [heldDirection, setHeldDirection] = useState<OverworldDirection | null>(
+    null
+  );
   const [pendingTargetNodeId, setPendingTargetNodeId] = useState<string | null>(
     null
   );
@@ -71,6 +78,7 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
 
   const overworldRef = useRef<OverworldState>(run.overworld);
   overworldRef.current = run.overworld;
+  const dpadControllerRef = useRef<DpadHoldController | null>(null);
 
   const { playerPosition, playerFacing, defeatedNodeIds, clearCounts } =
     run.overworld;
@@ -92,22 +100,78 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
   }, []);
 
   const handleStep = useCallback(
-    (direction: OverworldDirection) => {
+    (direction: OverworldDirection, isRepeat = false): boolean => {
       cancelWalk();
-      const result = stepOverworldPlayer(overworldRef.current, direction, map);
+      const prev = overworldRef.current;
+      const result = stepOverworldPlayer(prev, direction, map);
       if (result.moved) {
+        overworldRef.current = result.state;
         soundFx.playTap();
-        setStepFrame((prev) => (prev === 0 ? 1 : 0));
+        setStepFrame((prevFrame) => (prevFrame === 0 ? 1 : 0));
         onUpdateOverworld(result.state);
-      } else if (result.bumpedNode) {
-        soundFx.playCardSnap();
-        onUpdateOverworld(result.state);
-      } else if (result.state.playerFacing !== overworldRef.current.playerFacing) {
+        return true;
+      }
+      if (result.bumpedNode) {
+        overworldRef.current = result.state;
+        if (!isRepeat) {
+          soundFx.playCardSnap();
+        }
+        if (result.state.playerFacing !== prev.playerFacing) {
+          onUpdateOverworld(result.state);
+        }
+        return false;
+      }
+      if (result.state.playerFacing !== prev.playerFacing) {
+        overworldRef.current = result.state;
         onUpdateOverworld(result.state);
       }
+      return false;
     },
     [cancelWalk, map, onUpdateOverworld]
   );
+
+  const handleStepRef = useRef(handleStep);
+  handleStepRef.current = handleStep;
+
+  const stopDpadHold = useCallback(() => {
+    dpadControllerRef.current?.stop();
+    setHeldDirection(null);
+  }, []);
+
+  const startDpadHold = useCallback((direction: OverworldDirection) => {
+    if (!dpadControllerRef.current) {
+      dpadControllerRef.current = createDpadHoldController((dir, isRepeat) => {
+        const canContinue = handleStepRef.current(dir, isRepeat);
+        if (!canContinue) {
+          setHeldDirection(null);
+        }
+        return canContinue;
+      });
+    }
+    setHeldDirection(direction);
+    dpadControllerRef.current.start(direction);
+  }, []);
+
+  useEffect(() => {
+    const handleGlobalRelease = () => {
+      stopDpadHold();
+    };
+    window.addEventListener('pointerup', handleGlobalRelease);
+    window.addEventListener('pointercancel', handleGlobalRelease);
+    window.addEventListener('blur', handleGlobalRelease);
+    return () => {
+      window.removeEventListener('pointerup', handleGlobalRelease);
+      window.removeEventListener('pointercancel', handleGlobalRelease);
+      window.removeEventListener('blur', handleGlobalRelease);
+      dpadControllerRef.current?.stop();
+    };
+  }, [stopDpadHold]);
+
+  useEffect(() => {
+    if (isDeckModalOpen || inspectedCard) {
+      stopDpadHold();
+    }
+  }, [isDeckModalOpen, inspectedCard, stopDpadHold]);
 
   const handleTileClick = useCallback(
     (x: number, y: number) => {
@@ -427,66 +491,6 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
       </div>
 
       <footer className="overworld-controls-dock">
-        <div className="ow-dpad" role="group" aria-label="Directional pad">
-          <div className="ow-dpad-spacer" />
-          <button
-            type="button"
-            className="ow-dpad-btn"
-            onClick={() => handleStep('UP')}
-            aria-label="Move Up"
-          >
-            ▲
-          </button>
-          <div className="ow-dpad-spacer" />
-
-          <button
-            type="button"
-            className="ow-dpad-btn"
-            onClick={() => handleStep('LEFT')}
-            aria-label="Move Left"
-          >
-            ◀
-          </button>
-          <button
-            type="button"
-            className={`ow-dpad-center ${adjacentNode ? 'can-battle' : ''}`}
-            onClick={() => {
-              if (adjacentNode) {
-                cancelWalk();
-                soundFx.playBell();
-                onStartEncounter(adjacentNode.id);
-              }
-            }}
-            disabled={!adjacentNode}
-            aria-label={
-              adjacentNode
-                ? `Challenge ${adjacentEncounter?.name ?? adjacentNode.label}`
-                : 'D-pad center'
-            }
-          >
-            {adjacentNode ? '⚔️' : '●'}
-          </button>
-          <button
-            type="button"
-            className="ow-dpad-btn"
-            onClick={() => handleStep('RIGHT')}
-            aria-label="Move Right"
-          >
-            ▶
-          </button>
-
-          <div className="ow-dpad-spacer" />
-          <button
-            type="button"
-            className="ow-dpad-btn"
-            onClick={() => handleStep('DOWN')}
-            aria-label="Move Down"
-          >
-            ▼
-          </button>
-          <div className="ow-dpad-spacer" />
-        </div>
-
         <div className="ow-action-card">
           {adjacentNode && adjacentEncounter ? (
             <>
@@ -529,6 +533,7 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
                   adjacentNode.isBoss ? 'is-boss' : ''
                 }`}
                 onClick={() => {
+                  stopDpadHold();
                   cancelWalk();
                   soundFx.playBell();
                   onStartEncounter(adjacentNode.id);
@@ -552,11 +557,128 @@ export const OverworldScreen: React.FC<OverworldScreenProps> = ({
               </div>
 
               <p className="ow-explore-hint">
-                Walk with D-Pad or tap any tile or rival badge to challenge them
-                in any order. Beat the Principal to win!
+                Hold D-Pad or tap any tile or rival to walk. Challenge rivals in
+                any order—beat the Principal to win!
               </p>
             </>
           )}
+        </div>
+
+        <div className="ow-dpad" role="group" aria-label="Directional pad">
+          <div className="ow-dpad-spacer" />
+          <button
+            type="button"
+            className={`ow-dpad-btn ${heldDirection === 'UP' ? 'is-pressed' : ''}`}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              startDpadHold('UP');
+            }}
+            onPointerUp={stopDpadHold}
+            onPointerLeave={stopDpadHold}
+            onPointerCancel={stopDpadHold}
+            onContextMenu={(e) => e.preventDefault()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleStep('UP');
+              }
+            }}
+            aria-label="Move Up"
+          >
+            ▲
+          </button>
+          <div className="ow-dpad-spacer" />
+
+          <button
+            type="button"
+            className={`ow-dpad-btn ${heldDirection === 'LEFT' ? 'is-pressed' : ''}`}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              startDpadHold('LEFT');
+            }}
+            onPointerUp={stopDpadHold}
+            onPointerLeave={stopDpadHold}
+            onPointerCancel={stopDpadHold}
+            onContextMenu={(e) => e.preventDefault()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleStep('LEFT');
+              }
+            }}
+            aria-label="Move Left"
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            className={`ow-dpad-center ${adjacentNode ? 'can-battle' : ''}`}
+            onClick={() => {
+              if (adjacentNode) {
+                stopDpadHold();
+                cancelWalk();
+                soundFx.playBell();
+                onStartEncounter(adjacentNode.id);
+              }
+            }}
+            disabled={!adjacentNode}
+            aria-label={
+              adjacentNode
+                ? `Challenge ${adjacentEncounter?.name ?? adjacentNode.label}`
+                : 'D-pad center'
+            }
+          >
+            {adjacentNode ? '⚔️' : '●'}
+          </button>
+          <button
+            type="button"
+            className={`ow-dpad-btn ${heldDirection === 'RIGHT' ? 'is-pressed' : ''}`}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              startDpadHold('RIGHT');
+            }}
+            onPointerUp={stopDpadHold}
+            onPointerLeave={stopDpadHold}
+            onPointerCancel={stopDpadHold}
+            onContextMenu={(e) => e.preventDefault()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleStep('RIGHT');
+              }
+            }}
+            aria-label="Move Right"
+          >
+            ▶
+          </button>
+
+          <div className="ow-dpad-spacer" />
+          <button
+            type="button"
+            className={`ow-dpad-btn ${heldDirection === 'DOWN' ? 'is-pressed' : ''}`}
+            onPointerDown={(e) => {
+              if (e.pointerType === 'mouse' && e.button !== 0) return;
+              e.preventDefault();
+              startDpadHold('DOWN');
+            }}
+            onPointerUp={stopDpadHold}
+            onPointerLeave={stopDpadHold}
+            onPointerCancel={stopDpadHold}
+            onContextMenu={(e) => e.preventDefault()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleStep('DOWN');
+              }
+            }}
+            aria-label="Move Down"
+          >
+            ▼
+          </button>
+          <div className="ow-dpad-spacer" />
         </div>
       </footer>
 
