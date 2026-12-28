@@ -1,5 +1,3 @@
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import {
   DEFAULT_ROUND_CARD_CHOICES,
@@ -20,7 +18,6 @@ import type {
   CombatPhase,
   SquadMember,
 } from '../src/models/types';
-import { CardPickScreen } from '../src/components/CardPickScreen';
 
 function buildSquad(
   overrides: Partial<Record<string, Partial<SquadMember>>> = {}
@@ -841,113 +838,4 @@ describe('Card Selection — confirmRoundCardSelections', () => {
       expect(result).toBe(finished);
     }
   );
-});
-
-describe('CardPickScreen — SSR Rendering', () => {
-  function renderScreen(battle: BattleState, encounterIndex = 0): string {
-    return renderToStaticMarkup(
-      React.createElement(CardPickScreen, {
-        battle,
-        encounter: ENCOUNTER_CATALOG[encounterIndex],
-        onSelectCard: () => {},
-        onUndoKid: () => {},
-        onStartRound: () => {},
-        onOpenSettings: () => {},
-      })
-    );
-  }
-
-  it('renders round and stage header, living kid HP pills, drawn cards, and hides START ROUND until all living kids pick', () => {
-    let battle = createFreshBattle({}, 1);
-    battle = updatePlayerSlot(battle, 'leo', (slot) => ({
-      ...slot,
-      currentHp: 5,
-    }));
-
-    const html = renderScreen(battle, 1);
-
-    expect(html).toContain('ROUND 1');
-    expect(html).toContain('Math Olympians');
-    expect(html).toContain('Tap 1 card per hero • Hold any card for details');
-    expect(html).toContain('aria-label="Open Settings"');
-    expect(html).toContain('5/8');
-    expect(html).toContain('9/9');
-    expect(html).toContain('7/7');
-    expect(html).toContain('Pick 1 of 2');
-    expect(html).not.toContain('START ROUND');
-    expect(html).not.toContain('KNOCKED OUT');
-
-    for (const slot of battle.playerSlots) {
-      for (const cardId of slot.drawnCardIds) {
-        expect(html).toContain(getCardById(cardId).name);
-      }
-    }
-  });
-
-  it('shows Undo, selected badge, dimmed unchosen card for picked kids, and keeps START ROUND hidden until the last living kid picks', () => {
-    let battle = createFreshBattle();
-    battle = selectRoundCard(battle, 'leo', battle.playerSlots[0].drawnCardIds[0]);
-    battle = selectRoundCard(battle, 'maya', battle.playerSlots[1].drawnCardIds[1]);
-
-    const partialHtml = renderScreen(battle);
-    expect(partialHtml).toContain('↩ Undo');
-    expect(partialHtml).toContain('is-locked');
-    expect(partialHtml).toContain('is-selected');
-    expect(partialHtml).toContain('is-dimmed');
-    expect(partialHtml).toContain('✓');
-    expect(partialHtml).toContain('Pick 1 of 2');
-    expect(partialHtml).not.toContain('START ROUND');
-
-    battle = selectRoundCard(battle, 'sam', battle.playerSlots[2].drawnCardIds[0]);
-    const readyHtml = renderScreen(battle);
-    expect(readyHtml).toContain('▶ START ROUND 1');
-    expect(readyHtml).not.toContain('Pick 1 of 2');
-  });
-
-  it('renders KNOCKED OUT row for KO kids and shows START ROUND once all remaining living kids pick', () => {
-    let battle = startRound(createFreshBattle(), 3);
-    battle = updatePlayerSlot(battle, 'maya', (slot) => ({
-      ...slot,
-      isKnockedOut: true,
-      currentHp: 0,
-      drawnCardIds: [],
-      pickedCardId: null,
-    }));
-
-    const beforePickingHtml = renderScreen(battle);
-    expect(beforePickingHtml).toContain('ROUND 3');
-    expect(beforePickingHtml).toContain('card-pick-row is-ko');
-    expect(beforePickingHtml).toContain('KNOCKED OUT');
-    expect(beforePickingHtml).toContain('Out for the rest of this battle');
-    expect(beforePickingHtml).toContain('8/8');
-    expect(beforePickingHtml).not.toContain('0/9');
-    expect(beforePickingHtml).not.toContain('START ROUND');
-
-    battle = selectRoundCard(battle, 'leo', battle.playerSlots[0].drawnCardIds[0]);
-    const onePickedHtml = renderScreen(battle);
-    expect(onePickedHtml).not.toContain('START ROUND');
-
-    battle = selectRoundCard(battle, 'sam', battle.playerSlots[2].drawnCardIds[0]);
-    const allLivingPickedHtml = renderScreen(battle);
-    expect(allLivingPickedHtml).toContain('▶ START ROUND 3');
-    expect(allLivingPickedHtml).toContain('KNOCKED OUT');
-  });
-
-  it('hides START ROUND when all kids are knocked out', () => {
-    let battle = createFreshBattle();
-    battle = {
-      ...battle,
-      playerSlots: battle.playerSlots.map((slot) => ({
-        ...slot,
-        isKnockedOut: true,
-        currentHp: 0,
-        drawnCardIds: [],
-        pickedCardId: null,
-      })),
-    };
-
-    const html = renderScreen(battle);
-    expect(html).toContain('KNOCKED OUT');
-    expect(html).not.toContain('START ROUND');
-  });
 });

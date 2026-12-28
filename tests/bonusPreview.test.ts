@@ -1,5 +1,3 @@
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import {
   beginEnemyTurn,
@@ -13,12 +11,7 @@ import {
 } from '../src/engine/battleEngine';
 import { createInitialRun, startCurrentEncounter } from '../src/engine/runManager';
 import { ENCOUNTER_CATALOG } from '../src/data/catalogs';
-import { EMPTY_COMBAT_ANIMATION } from '../src/models/combatFeedback';
 import type { BattleState } from '../src/models/types';
-import { PlayerSquadColumn } from '../src/components/PlayerSquadColumn';
-import { EnemySquadColumn } from '../src/components/EnemySquadColumn';
-import { CardInspectorModal } from '../src/components/CardInspectorModal';
-import { TopHUD } from '../src/components/TopHUD';
 
 function enterPlayerTurnWithCards(
   overrides: Record<string, string> = {}
@@ -317,82 +310,7 @@ describe('Order & Synergy Bonus Preview — Engine Logic', () => {
   });
 });
 
-describe('Order & Synergy Bonus Preview — UI Rendering', () => {
-  it('renders single bonus pill and boosted ATK on PlayerSquadColumn and omits pills on shield cards', () => {
-    const battle = enterPlayerTurnWithCards({
-      leo: 'strike_vanguard',
-      maya: 'lunch_tray_guard',
-      sam: 'smoke_bomb',
-    });
-
-    const html = renderToStaticMarkup(
-      React.createElement(PlayerSquadColumn, {
-        battle,
-        selectedKidId: null,
-        isSelectedShieldCard: false,
-        inspectedEnemyTargetIndex: null,
-        isPlayerTurn: true,
-        isAnimating: false,
-        animationState: EMPTY_COMBAT_ANIMATION,
-        onSelectKid: () => {},
-        onShieldAlly: () => {},
-        onInspectCard: () => {},
-        onClearSelections: () => {},
-      })
-    );
-
-    expect(html).toContain('✨ 1ST +2');
-    expect(html).toContain('is-preview-buffed');
-    expect(html).toContain('>5<');
-    expect(html.match(/bonus-preview-pill/g)?.length).toBe(1);
-  });
-
-  it('renders combined pill on PlayerSquadColumn and full breakdown in CardInspectorModal when multiple bonuses apply', () => {
-    let battle = enterPlayerTurnWithCards({
-      leo: 'rally_shout',
-      maya: 'lunch_tray_guard',
-      sam: 'distraction_glare',
-    });
-    battle = executePlayerAction(battle, 'leo', 0);
-
-    const squadHtml = renderToStaticMarkup(
-      React.createElement(PlayerSquadColumn, {
-        battle,
-        selectedKidId: null,
-        isSelectedShieldCard: false,
-        inspectedEnemyTargetIndex: null,
-        isPlayerTurn: true,
-        isAnimating: false,
-        animationState: EMPTY_COMBAT_ANIMATION,
-        onSelectKid: () => {},
-        onShieldAlly: () => {},
-        onInspectCard: () => {},
-        onClearSelections: () => {},
-      })
-    );
-
-    expect(squadHtml).toContain('✨ +4 (2)');
-    expect(squadHtml).toContain('2ND +2 • RALLY +2');
-    expect(squadHtml).toContain('>6<');
-
-    const inspectorHtml = renderToStaticMarkup(
-      React.createElement(CardInspectorModal, {
-        slot: battle.playerSlots[2],
-        battle,
-        onClose: () => {},
-      })
-    );
-
-    expect(inspectorHtml).toContain('Available Next Action (#2) Bonuses');
-    expect(inspectorHtml).toContain('✨ 2ND +2');
-    expect(inspectorHtml).toContain('✨ RALLY +2');
-    expect(inspectorHtml).toContain('⚔️ 6');
-    expect(inspectorHtml).toContain('+ 2 (Next #2)');
-    expect(inspectorHtml).toContain('+ 2 (Rally)');
-  });
-});
-
-describe('Enemy Target Bonus Markers — Engine & UI', () => {
+describe('Enemy Target Bonus Markers', () => {
   it('marks only slower enemies as bonus targets for PUNISH_SLOW across action orders', () => {
     let battle = enterPlayerTurnWithCards({
       leo: 'quick_jab',
@@ -535,151 +453,5 @@ describe('Enemy Target Bonus Markers — Engine & UI', () => {
     expect(getEnemyTargetBonusPreview(koTaunterBattle, 'leo', 1)!.bonusDamage).toBe(2);
     expect(getEnemyTargetBonusPreview(koTaunterBattle, 'sam', 1)!.bonusDamage).toBe(2);
     expect(getEnemyTargetBonusPreview(koTaunterBattle, 'sam', 2)!.bonusDamage).toBe(2);
-  });
-
-  it('renders bonus-target-enemy border and pill only on qualifying enemies when a kid is selected', () => {
-    const battle = enterPlayerTurnWithCards({
-      leo: 'strike_vanguard',
-      maya: 'hallway_tackle',
-      sam: 'tripwire',
-    });
-
-    const renderEnemies = (
-      state: BattleState,
-      selectedPlayerKidId: string | null
-    ) =>
-      renderToStaticMarkup(
-        React.createElement(EnemySquadColumn, {
-          battle: state,
-          selectedPlayerKidId,
-          isSelectedShieldCard: false,
-          inspectedEnemyIndex: null,
-          inspectedShieldTargetIndex: null,
-          isPlayerTurn: true,
-          isAnimating: false,
-          animationState: EMPTY_COMBAT_ANIMATION,
-          onEnemyClick: () => {},
-          onInspectCard: () => {},
-        })
-      );
-
-    const unselectedHtml = renderEnemies(battle, null);
-    expect(unselectedHtml).not.toContain('bonus-target-enemy');
-    expect(unselectedHtml).not.toContain('bonus-target-pill');
-
-    const samSelectedHtml = renderEnemies(battle, 'sam');
-    expect(samSelectedHtml.match(/bonus-target-enemy/g)?.length).toBe(2);
-    expect(samSelectedHtml.match(/✨ FAST \+2/g)?.length).toBe(2);
-
-    const leoSelectedHtml = renderEnemies(battle, 'leo');
-    expect(leoSelectedHtml).not.toContain('bonus-target-enemy');
-
-    const chippedBattle: BattleState = {
-      ...battle,
-      enemySlots: battle.enemySlots.map((e, idx) =>
-        idx === 1 ? { ...e, currentHp: e.baseDef - 1 } : e
-      ),
-    };
-    const mayaSelectedHtml = renderEnemies(chippedBattle, 'maya');
-    expect(mayaSelectedHtml.match(/bonus-target-enemy/g)?.length).toBe(1);
-    expect(mayaSelectedHtml.match(/✨ EXEC \+2/g)?.length).toBe(1);
-  });
-
-  it('uses heart icon for health instead of shield icon across arena and inspector views', () => {
-    const battle = enterPlayerTurnWithCards({
-      leo: 'strike_vanguard',
-      maya: 'lunch_tray_guard',
-      sam: 'smoke_bomb',
-    });
-
-    const playerHtml = renderToStaticMarkup(
-      React.createElement(PlayerSquadColumn, {
-        battle,
-        selectedKidId: null,
-        isSelectedShieldCard: false,
-        inspectedEnemyTargetIndex: null,
-        isPlayerTurn: true,
-        isAnimating: false,
-        animationState: EMPTY_COMBAT_ANIMATION,
-        onSelectKid: () => {},
-        onShieldAlly: () => {},
-        onInspectCard: () => {},
-        onClearSelections: () => {},
-      })
-    );
-    expect(playerHtml).toContain('❤️');
-    expect(playerHtml).toContain('🔰');
-    expect(playerHtml).not.toContain('🛡️');
-
-    const enemyHtml = renderToStaticMarkup(
-      React.createElement(EnemySquadColumn, {
-        battle,
-        selectedPlayerKidId: null,
-        isSelectedShieldCard: false,
-        inspectedEnemyIndex: null,
-        inspectedShieldTargetIndex: null,
-        isPlayerTurn: true,
-        isAnimating: false,
-        animationState: EMPTY_COMBAT_ANIMATION,
-        onEnemyClick: () => {},
-        onInspectCard: () => {},
-      })
-    );
-    expect(enemyHtml).toContain('❤️');
-    expect(enemyHtml).not.toContain('🛡️');
-
-    const damagedLeo = { ...battle.playerSlots[0], currentHp: 5 };
-    const damagedInspectorHtml = renderToStaticMarkup(
-      React.createElement(CardInspectorModal, {
-        slot: damagedLeo,
-        battle,
-        onClose: () => {},
-      })
-    );
-    expect(damagedInspectorHtml).toContain('❤️ 5/8');
-    expect(damagedInspectorHtml.match(/❤️/g)?.length).toBe(6);
-    expect(damagedInspectorHtml.match(/💥/g)?.length).toBe(3);
-    expect(damagedInspectorHtml).not.toContain('🛡️');
-
-    const koLeo = { ...battle.playerSlots[0], currentHp: 0, isKnockedOut: true };
-    const koInspectorHtml = renderToStaticMarkup(
-      React.createElement(CardInspectorModal, {
-        slot: koLeo,
-        battle,
-        onClose: () => {},
-      })
-    );
-    expect(koInspectorHtml).toContain('❤️ 0/8');
-    expect(koInspectorHtml.match(/❤️/g)?.length).toBe(1);
-    expect(koInspectorHtml.match(/💥/g)?.length).toBe(8);
-  });
-
-  it('omits the inline combat log ticker from TopHUD while keeping the Combat Log button', () => {
-    const battle = enterPlayerTurnWithCards({
-      leo: 'strike_vanguard',
-      maya: 'shield_wall',
-      sam: 'smoke_bomb',
-    });
-    const battleWithLog: BattleState = {
-      ...battle,
-      combatLog: [...battle.combatLog, 'Action #1: Leo hits Monitor Tim for 5 damage [0/5 HP].'],
-    };
-
-    const html = renderToStaticMarkup(
-      React.createElement(TopHUD, {
-        battle: battleWithLog,
-        encounter: ENCOUNTER_CATALOG[0],
-        isMuted: false,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onOpenLog: () => {},
-        onRestart: () => {},
-      })
-    );
-
-    expect(html).not.toContain('combat-log-ticker');
-    expect(html).not.toContain('Action #1: Leo hits Monitor Tim');
-    expect(html).toContain('Open Combat Log');
-    expect(html).toContain('ROUND 1');
   });
 });

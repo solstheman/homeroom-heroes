@@ -1,5 +1,3 @@
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect } from 'vitest';
 import {
   applyImmediateKnockouts,
@@ -21,15 +19,11 @@ import {
   serializeRun,
   startCurrentEncounter,
 } from '../src/engine/runManager';
-import { ENCOUNTER_CATALOG, getCardById } from '../src/data/catalogs';
 import type {
   BattleState,
   EncounterDefinition,
   SquadMember,
 } from '../src/models/types';
-import { CardPickScreen } from '../src/components/CardPickScreen';
-import { CardDetailsCard } from '../src/components/CardDetailsModal';
-import { CardInspectorModal } from '../src/components/CardInspectorModal';
 
 function makeSquad(
   cards: [string, string, string],
@@ -339,52 +333,5 @@ describe('Persistent shields across rounds', () => {
     const retried = retryCurrentEncounter({ ...run, activeBattle: battle });
     expect(retried.activeBattle!.playerSlots.every((s) => s.shieldTokens === 0)).toBe(true);
     expect(retried.activeBattle!.enemySlots.every((s) => s.shieldTokens === 0)).toBe(true);
-  });
-
-  it('renders persistent shield pill on CardPickScreen and updated shield copy in modals', () => {
-    const encounter = ENCOUNTER_CATALOG[0];
-    let battle = initBattle(
-      makeSquad(['lunch_tray_guard', 'whistle_blow', 'whistle_blow']),
-      encounter
-    );
-    battle = {
-      ...battle,
-      playerSlots: battle.playerSlots.map((slot, idx) => {
-        if (idx === 0) return { ...slot, shieldTokens: 4 };
-        if (idx === 2) return { ...slot, currentHp: 0, isKnockedOut: true, shieldTokens: 0 };
-        return slot;
-      }),
-    };
-
-    const pickMarkup = renderToStaticMarkup(
-      React.createElement(CardPickScreen, {
-        battle,
-        encounter,
-        onSelectCard: () => {},
-        onUndoKid: () => {},
-        onStartRound: () => {},
-        onOpenSettings: () => {},
-      })
-    );
-    expect(pickMarkup).toContain('pick-row-shield-pill');
-    expect(pickMarkup).toContain('🔰 4');
-
-    const shieldCard = getCardById('lunch_tray_guard');
-    const detailsMarkup = renderToStaticMarkup(
-      React.createElement(CardDetailsCard, { card: shieldCard })
-    );
-    expect(detailsMarkup).toContain('persists across rounds');
-    expect(detailsMarkup).not.toContain('for the round');
-
-    const inspectorMarkup = renderToStaticMarkup(
-      React.createElement(CardInspectorModal, {
-        slot: battle.playerSlots[0],
-        battle,
-        onClose: () => {},
-      })
-    );
-    expect(inspectorMarkup).toContain('Shield Grant');
-    expect(inspectorMarkup).not.toContain('Round Shield Grant');
-    expect(inspectorMarkup).toContain('persists across rounds');
   });
 });

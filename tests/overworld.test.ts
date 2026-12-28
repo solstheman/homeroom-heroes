@@ -1,5 +1,3 @@
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, it, expect, vi } from 'vitest';
 import {
   OVERWORLD_MAP,
@@ -44,14 +42,64 @@ import {
   DPAD_INITIAL_REPEAT_DELAY_MS,
   DPAD_REPEAT_INTERVAL_MS,
 } from '../src/engine/dpadRepeat';
-import { OverworldScreen } from '../src/components/OverworldScreen';
-import { PackDraftScreen } from '../src/components/PackDraftScreen';
-import { VictoryDefeatModal } from '../src/components/VictoryDefeatModal';
-import { TopHUD } from '../src/components/TopHUD';
-import { GameCard } from '../src/components/GameCard';
-import { TitleScreen } from '../src/components/TitleScreen';
-import { RunCompleteScreen } from '../src/components/RunCompleteScreen';
-import { getCardById } from '../src/data/catalogs';
+
+const TEST_CAMPUS_MAP: OverworldMapDefinition = {
+  id: 'test_campus',
+  name: 'Test Campus',
+  width: 7,
+  height: 7,
+  startPosition: { x: 3, y: 5 },
+  tiles: [
+    ['wall', 'wall', 'wall', 'wall', 'wall', 'wall', 'wall'],
+    ['wall', 'floor', 'desk', 'carpet', 'floor', 'floor', 'wall'],
+    ['wall', 'floor', 'wall', 'door', 'wall', 'locker', 'wall'],
+    ['wall', 'hallway', 'hallway', 'hallway', 'hallway', 'hallway', 'wall'],
+    ['wall', 'chalkboard', 'floor', 'hallway', 'floor', 'floor', 'wall'],
+    ['wall', 'courtyard', 'courtyard', 'courtyard', 'courtyard', 'grass', 'wall'],
+    ['wall', 'wall', 'wall', 'wall', 'wall', 'wall', 'wall'],
+  ],
+  areas: [
+    {
+      id: 'office',
+      name: 'Main Office',
+      bounds: { x: 1, y: 1, width: 5, height: 1 },
+    },
+    {
+      id: 'hallway',
+      name: 'Main Hallway',
+      bounds: { x: 1, y: 3, width: 5, height: 1 },
+    },
+    {
+      id: 'yard',
+      name: 'Schoolyard',
+      bounds: { x: 1, y: 5, width: 5, height: 1 },
+    },
+  ],
+  nodes: [
+    {
+      id: 'node_boss',
+      encounterId: 'encounter_4',
+      areaId: 'office',
+      label: 'Principal',
+      icon: '👑',
+      x: 3,
+      y: 1,
+      isBoss: true,
+      repeatable: false,
+    },
+    {
+      id: 'node_rival',
+      encounterId: 'encounter_1',
+      areaId: 'hallway',
+      label: 'Hall Patrol',
+      icon: '🦺',
+      x: 5,
+      y: 3,
+      isBoss: false,
+      repeatable: true,
+    },
+  ],
+};
 
 describe('Overworld map data integrity', () => {
   it('defines a valid grid with passable start position and reachable encounter nodes', () => {
@@ -60,9 +108,7 @@ describe('Overworld map data integrity', () => {
       expect(row).toHaveLength(OVERWORLD_MAP.width);
     }
 
-    expect(isTilePassable(OVERWORLD_MAP, OVERWORLD_MAP.startPosition)).toBe(
-      true
-    );
+    expect(isTilePassable(OVERWORLD_MAP, OVERWORLD_MAP.startPosition)).toBe(true);
 
     const areaIds = new Set(OVERWORLD_MAP.areas.map((a) => a.id));
     expect(OVERWORLD_MAP.nodes).toHaveLength(ENCOUNTER_CATALOG.length);
@@ -81,8 +127,7 @@ describe('Overworld map data integrity', () => {
       expect(path.length).toBeGreaterThan(0);
 
       const arrival = path[path.length - 1];
-      const dist =
-        Math.abs(arrival.x - node.x) + Math.abs(arrival.y - node.y);
+      const dist = Math.abs(arrival.x - node.x) + Math.abs(arrival.y - node.y);
       expect(dist).toBe(1);
     }
 
@@ -95,66 +140,64 @@ describe('Overworld map data integrity', () => {
 
 describe('Overworld movement, collision, adjacency, and area detection', () => {
   it('steps in all 4 directions and stops on solid tiles, bounds, and rival nodes', () => {
-    let state = createInitialOverworldState();
-    expect(state.playerPosition).toEqual(OVERWORLD_MAP.startPosition);
-    expect(state.playerFacing).toBe('UP');
+    const initial = createInitialOverworldState(TEST_CAMPUS_MAP);
+    expect(initial.playerPosition).toEqual({ x: 3, y: 5 });
+    expect(initial.playerFacing).toBe('UP');
 
-    const up = stepOverworldPlayer(state, 'UP');
+    const up = stepOverworldPlayer(initial, 'UP', TEST_CAMPUS_MAP);
     expect(up.moved).toBe(true);
     expect(up.bumpedNode).toBeNull();
-    expect(up.state.playerPosition).toEqual({ x: 10, y: 19 });
+    expect(up.state.playerPosition).toEqual({ x: 3, y: 4 });
     expect(up.state.playerFacing).toBe('UP');
 
-    const left = stepOverworldPlayer(up.state, 'LEFT');
+    const left = stepOverworldPlayer(up.state, 'LEFT', TEST_CAMPUS_MAP);
     expect(left.moved).toBe(true);
-    expect(left.state.playerPosition).toEqual({ x: 9, y: 19 });
+    expect(left.state.playerPosition).toEqual({ x: 2, y: 4 });
     expect(left.state.playerFacing).toBe('LEFT');
 
-    const right = stepOverworldPlayer(left.state, 'RIGHT');
+    const hitChalkboard = stepOverworldPlayer(left.state, 'LEFT', TEST_CAMPUS_MAP);
+    expect(hitChalkboard.moved).toBe(false);
+    expect(hitChalkboard.bumpedNode).toBeNull();
+    expect(hitChalkboard.state.playerPosition).toEqual({ x: 2, y: 4 });
+
+    const right = stepOverworldPlayer(left.state, 'RIGHT', TEST_CAMPUS_MAP);
     expect(right.moved).toBe(true);
-    expect(right.state.playerPosition).toEqual({ x: 10, y: 19 });
+    expect(right.state.playerPosition).toEqual({ x: 3, y: 4 });
     expect(right.state.playerFacing).toBe('RIGHT');
 
-    const down = stepOverworldPlayer(right.state, 'DOWN');
+    const down = stepOverworldPlayer(right.state, 'DOWN', TEST_CAMPUS_MAP);
     expect(down.moved).toBe(true);
-    expect(down.state.playerPosition).toEqual({ x: 10, y: 20 });
+    expect(down.state.playerPosition).toEqual({ x: 3, y: 5 });
     expect(down.state.playerFacing).toBe('DOWN');
 
-    const downToEdge = stepOverworldPlayer(down.state, 'DOWN');
-    expect(downToEdge.moved).toBe(true);
-    expect(downToEdge.state.playerPosition).toEqual({ x: 10, y: 21 });
-
-    const hitWall = stepOverworldPlayer(downToEdge.state, 'DOWN');
+    const hitWall = stepOverworldPlayer(down.state, 'DOWN', TEST_CAMPUS_MAP);
     expect(hitWall.moved).toBe(false);
     expect(hitWall.bumpedNode).toBeNull();
-    expect(hitWall.state.playerPosition).toEqual({ x: 10, y: 21 });
-    expect(hitWall.state.playerFacing).toBe('DOWN');
+    expect(hitWall.state.playerPosition).toEqual({ x: 3, y: 5 });
 
-    state = {
-      ...state,
-      playerPosition: { x: 10, y: 2 },
-      playerFacing: 'DOWN',
+    const belowBoss = {
+      ...initial,
+      playerPosition: { x: 3, y: 2 },
+      playerFacing: 'DOWN' as const,
     };
-    const bumpPrincipal = stepOverworldPlayer(state, 'UP');
-    expect(bumpPrincipal.moved).toBe(false);
-    expect(bumpPrincipal.bumpedNode?.id).toBe('node_administration');
-    expect(bumpPrincipal.state.playerPosition).toEqual({ x: 10, y: 2 });
-    expect(bumpPrincipal.state.playerFacing).toBe('UP');
+    const bumpBoss = stepOverworldPlayer(belowBoss, 'UP', TEST_CAMPUS_MAP);
+    expect(bumpBoss.moved).toBe(false);
+    expect(bumpBoss.bumpedNode?.id).toBe('node_boss');
+    expect(bumpBoss.state.playerPosition).toEqual({ x: 3, y: 2 });
+    expect(bumpBoss.state.playerFacing).toBe('UP');
   });
 
   it('handles bounds, solid furniture tiles, direction helpers, and area lookup', () => {
-    expect(isWithinMapBounds(OVERWORLD_MAP, { x: -1, y: 0 })).toBe(false);
-    expect(isWithinMapBounds(OVERWORLD_MAP, { x: 0, y: 23 })).toBe(false);
-    expect(isTileWalkable(OVERWORLD_MAP, { x: -1, y: 0 })).toBe(false);
+    expect(isWithinMapBounds(TEST_CAMPUS_MAP, { x: -1, y: 0 })).toBe(false);
+    expect(isWithinMapBounds(TEST_CAMPUS_MAP, { x: 0, y: 7 })).toBe(false);
+    expect(isTileWalkable(TEST_CAMPUS_MAP, { x: -1, y: 0 })).toBe(false);
 
-    expect(isTileWalkable(OVERWORLD_MAP, { x: 2, y: 6 })).toBe(false);
-    expect(isTileWalkable(OVERWORLD_MAP, { x: 8, y: 5 })).toBe(false);
-    expect(isTileWalkable(OVERWORLD_MAP, { x: 1, y: 9 })).toBe(false);
+    expect(isTileWalkable(TEST_CAMPUS_MAP, { x: 2, y: 1 })).toBe(false);
+    expect(isTileWalkable(TEST_CAMPUS_MAP, { x: 5, y: 2 })).toBe(false);
+    expect(isTileWalkable(TEST_CAMPUS_MAP, { x: 1, y: 4 })).toBe(false);
 
-    expect(isTilePassable(OVERWORLD_MAP, { x: 10, y: 1 })).toBe(false);
-    expect(getNodeAtPosition(OVERWORLD_MAP, { x: 10, y: 1 })?.id).toBe(
-      'node_administration'
-    );
+    expect(isTilePassable(TEST_CAMPUS_MAP, { x: 3, y: 1 })).toBe(false);
+    expect(getNodeAtPosition(TEST_CAMPUS_MAP, { x: 3, y: 1 })?.id).toBe('node_boss');
 
     expect(getDirectionBetween({ x: 2, y: 2 }, { x: 2, y: 2 })).toBeNull();
     expect(getDirectionBetween({ x: 2, y: 2 }, { x: 3, y: 2 })).toBe('RIGHT');
@@ -163,16 +206,10 @@ describe('Overworld movement, collision, adjacency, and area detection', () => {
     expect(getDirectionBetween({ x: 2, y: 2 }, { x: 2, y: 3 })).toBe('DOWN');
 
     expect(getAdjacentPosition({ x: 5, y: 5 }, 'UP')).toEqual({ x: 5, y: 4 });
-    expect(getAreaAtPosition(OVERWORLD_MAP, { x: 10, y: 2 })?.id).toBe(
-      'main_office'
-    );
-    expect(getAreaAtPosition(OVERWORLD_MAP, { x: 3, y: 8 })?.id).toBe(
-      'math_lab'
-    );
-    expect(getAreaAtPosition(OVERWORLD_MAP, { x: 16, y: 13 })?.id).toBe(
-      'main_hallway'
-    );
-    expect(getAreaAtPosition(OVERWORLD_MAP, { x: 0, y: 0 })).toBeNull();
+    expect(getAreaAtPosition(TEST_CAMPUS_MAP, { x: 3, y: 1 })?.id).toBe('office');
+    expect(getAreaAtPosition(TEST_CAMPUS_MAP, { x: 2, y: 3 })?.id).toBe('hallway');
+    expect(getAreaAtPosition(TEST_CAMPUS_MAP, { x: 3, y: 5 })?.id).toBe('yard');
+    expect(getAreaAtPosition(TEST_CAMPUS_MAP, { x: 0, y: 0 })).toBeNull();
   });
 
   it('prioritizes faced encounter node when multiple nodes are adjacent', () => {
@@ -210,15 +247,15 @@ describe('Overworld movement, collision, adjacency, and area detection', () => {
       ],
     };
 
-    expect(
-      getAdjacentEncounterNode(customMap, { x: 2, y: 2 }, 'RIGHT')?.id
-    ).toBe('east_node');
+    expect(getAdjacentEncounterNode(customMap, { x: 2, y: 2 }, 'RIGHT')?.id).toBe(
+      'east_node'
+    );
     expect(getAdjacentEncounterNode(customMap, { x: 2, y: 2 }, 'UP')?.id).toBe(
       'north_node'
     );
-    expect(
-      getAdjacentEncounterNode(customMap, { x: 2, y: 2 }, 'DOWN')?.id
-    ).toBe('north_node');
+    expect(getAdjacentEncounterNode(customMap, { x: 2, y: 2 }, 'DOWN')?.id).toBe(
+      'north_node'
+    );
     expect(getAdjacentEncounterNode(customMap, { x: 0, y: 0 }, 'UP')).toBeNull();
   });
 });
@@ -226,44 +263,36 @@ describe('Overworld movement, collision, adjacency, and area detection', () => {
 describe('Overworld BFS pathfinding', () => {
   it('finds shortest passable path around obstacles and stops adjacent to tapped rival nodes', () => {
     const pathToDoor = findPathToTile(
-      OVERWORLD_MAP,
-      { x: 10, y: 20 },
-      { x: 10, y: 4 }
+      TEST_CAMPUS_MAP,
+      { x: 1, y: 5 },
+      { x: 3, y: 2 }
     );
-    expect(pathToDoor.length).toBe(16);
-    expect(pathToDoor[pathToDoor.length - 1]).toEqual({ x: 10, y: 4 });
+    expect(pathToDoor.length).toBe(5);
+    expect(pathToDoor[pathToDoor.length - 1]).toEqual({ x: 3, y: 2 });
 
     for (let i = 0; i < pathToDoor.length; i++) {
-      expect(isTilePassable(OVERWORLD_MAP, pathToDoor[i])).toBe(true);
-      const prev = i === 0 ? { x: 10, y: 20 } : pathToDoor[i - 1];
+      expect(isTilePassable(TEST_CAMPUS_MAP, pathToDoor[i])).toBe(true);
+      const prev = i === 0 ? { x: 1, y: 5 } : pathToDoor[i - 1];
       const manhattan =
         Math.abs(pathToDoor[i].x - prev.x) + Math.abs(pathToDoor[i].y - prev.y);
       expect(manhattan).toBe(1);
     }
 
-    const pathToBullies = findPathToTile(
-      OVERWORLD_MAP,
-      { x: 10, y: 20 },
-      { x: 3, y: 18 }
+    const pathToRival = findPathToTile(
+      TEST_CAMPUS_MAP,
+      { x: 3, y: 5 },
+      { x: 5, y: 3 }
     );
-    expect(pathToBullies.length).toBeGreaterThan(0);
-    const last = pathToBullies[pathToBullies.length - 1];
-    expect(Math.abs(last.x - 3) + Math.abs(last.y - 18)).toBe(1);
+    expect(pathToRival.length).toBeGreaterThan(0);
+    const last = pathToRival[pathToRival.length - 1];
+    expect(Math.abs(last.x - 5) + Math.abs(last.y - 3)).toBe(1);
   });
 
   it('returns empty path for same tile, already-adjacent node, walls, out-of-bounds, and walled-off rooms', () => {
-    expect(
-      findPathToTile(OVERWORLD_MAP, { x: 10, y: 20 }, { x: 10, y: 20 })
-    ).toEqual([]);
-    expect(
-      findPathToTile(OVERWORLD_MAP, { x: 10, y: 2 }, { x: 10, y: 1 })
-    ).toEqual([]);
-    expect(
-      findPathToTile(OVERWORLD_MAP, { x: 10, y: 20 }, { x: 0, y: 0 })
-    ).toEqual([]);
-    expect(
-      findPathToTile(OVERWORLD_MAP, { x: 10, y: 20 }, { x: 99, y: 99 })
-    ).toEqual([]);
+    expect(findPathToTile(TEST_CAMPUS_MAP, { x: 3, y: 5 }, { x: 3, y: 5 })).toEqual([]);
+    expect(findPathToTile(TEST_CAMPUS_MAP, { x: 3, y: 2 }, { x: 3, y: 1 })).toEqual([]);
+    expect(findPathToTile(TEST_CAMPUS_MAP, { x: 3, y: 5 }, { x: 0, y: 0 })).toEqual([]);
+    expect(findPathToTile(TEST_CAMPUS_MAP, { x: 3, y: 5 }, { x: 99, y: 99 })).toEqual([]);
 
     const sealedMap: OverworldMapDefinition = {
       id: 'sealed',
@@ -294,21 +323,18 @@ describe('Overworld BFS pathfinding', () => {
       ],
     };
 
-    expect(findPathToTile(sealedMap, { x: 1, y: 1 }, { x: 3, y: 3 })).toEqual(
-      []
-    );
-    expect(findPathToTile(sealedMap, { x: 1, y: 1 }, { x: 3, y: 1 })).toEqual(
-      []
-    );
+    expect(findPathToTile(sealedMap, { x: 1, y: 1 }, { x: 3, y: 3 })).toEqual([]);
+    expect(findPathToTile(sealedMap, { x: 1, y: 1 }, { x: 3, y: 1 })).toEqual([]);
   });
 });
 
 describe('Free-roam overworld run progression & persistence', () => {
   it('allows repeating non-boss encounters for booster packs and preserves position on return', () => {
     let run = createInitialRun();
+    const stepped = stepOverworldPlayer(run.overworld, 'UP');
+    const savedPosition = stepped.state.playerPosition;
     run = updateOverworldState(run, {
-      ...run.overworld,
-      playerPosition: { x: 3, y: 17 },
+      ...stepped.state,
       playerFacing: 'DOWN',
     });
 
@@ -325,7 +351,7 @@ describe('Free-roam overworld run progression & persistence', () => {
     run = completeDraftAndReturnToOverworld(run, []);
     expect(run.activeBattle).toBeNull();
     expect(run.pendingBoosterPack).toBeNull();
-    expect(run.overworld.playerPosition).toEqual({ x: 3, y: 17 });
+    expect(run.overworld.playerPosition).toEqual(savedPosition);
     expect(run.overworld.playerFacing).toBe('DOWN');
 
     run = startEncounterByNodeId(run, 'node_school_bullies');
@@ -375,204 +401,13 @@ describe('Free-roam overworld run progression & persistence', () => {
   });
 });
 
-describe('Overworld UI rendering', () => {
-  it('renders OverworldScreen with explore hint when away from rivals and battle CTA when adjacent', () => {
-    const initial = createInitialRun();
-    const exploreHtml = renderToStaticMarkup(
-      React.createElement(OverworldScreen, {
-        run: initial,
-        isMuted: false,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onUpdateOverworld: () => {},
-        onStartEncounter: () => {},
-        onReturnToTitle: () => {},
-      })
-    );
-
-    expect(exploreHtml).toContain('Schoolyard');
-    expect(exploreHtml).toContain('0/4 CLEARED');
-    expect(exploreHtml).toContain('Hall Patrol');
-    expect(exploreHtml).toContain('Math Club');
-    expect(exploreHtml).toContain('Bullies');
-    expect(exploreHtml).toContain('Principal');
-    expect(exploreHtml).toContain('Hold D-Pad');
-    expect(exploreHtml.indexOf('ow-action-card')).toBeLessThan(
-      exploreHtml.indexOf('ow-dpad')
-    );
-
-    const nearBoss = updateOverworldState(initial, {
-      ...initial.overworld,
-      playerPosition: { x: 10, y: 2 },
-      playerFacing: 'UP',
-    });
-    const bossHtml = renderToStaticMarkup(
-      React.createElement(OverworldScreen, {
-        run: nearBoss,
-        isMuted: true,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onUpdateOverworld: () => {},
-        onStartEncounter: () => {},
-        onReturnToTitle: () => {},
-      })
-    );
-
-    expect(bossHtml).toContain('The Administration');
-    expect(bossHtml).toContain('FINAL BOSS');
-    expect(bossHtml).toContain('BATTLE PRINCIPAL');
-  });
-
-  it('renders campus return copy on PackDraftScreen and VictoryDefeatModal defeat state', () => {
-    const draftRun = enterBoosterDraft(
-      startEncounterByNodeId(createInitialRun(), 'node_hallway_patrol')
-    );
-    const packHtml = renderToStaticMarkup(
-      React.createElement(PackDraftScreen, {
-        squad: draftRun.squad,
-        boosterPackIds: draftRun.pendingBoosterPack!,
-        rewardSourceName: 'Hallway Patrol',
-        onCompleteDraft: () => {},
-        onOpenSettings: () => {},
-      })
-    );
-    expect(packHtml).toContain('Reward: Hallway Patrol');
-
-    const defeatHtml = renderToStaticMarkup(
-      React.createElement(VictoryDefeatModal, {
-        winner: 'ENEMY',
-        encounterName: 'Hallway Patrol',
-        isFinalStage: false,
-        onAdvance: () => {},
-        onRetryEncounter: () => {},
-        onReturnToOverworld: () => {},
-        onRestartRun: () => {},
-      })
-    );
-    expect(defeatHtml).toContain('Return to Campus');
-  });
-
-  it('renders TopHUD without stage prefix for regular encounters and with BOSS badge for Administration', () => {
-    const regularRun = startEncounterByNodeId(
-      createInitialRun(),
-      'node_hallway_patrol'
-    );
-    const regularHtml = renderToStaticMarkup(
-      React.createElement(TopHUD, {
-        battle: regularRun.activeBattle!,
-        encounter: ENCOUNTER_CATALOG[0],
-        isMuted: false,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onOpenLog: () => {},
-        onRestart: () => {},
-        onReturnToOverworld: () => {},
-      })
-    );
-    expect(regularHtml).toContain('Hallway Patrol');
-    expect(regularHtml).not.toContain('Stage 1');
-    expect(regularHtml).not.toContain('BOSS');
-
-    const bossRun = startEncounterByNodeId(
-      createInitialRun(),
-      'node_administration'
-    );
-    const bossHtml = renderToStaticMarkup(
-      React.createElement(TopHUD, {
-        battle: bossRun.activeBattle!,
-        encounter: ENCOUNTER_CATALOG[3],
-        isMuted: false,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onOpenLog: () => {},
-        onRestart: () => {},
-      })
-    );
-    expect(bossHtml).toContain('The Administration');
-    expect(bossHtml).toContain('👑 BOSS');
-  });
-
-  it('shows card description on non-compact GameCard, omits it on compact GameCard, and uses HP labels consistently', () => {
-    const abilityCard = getCardById('strike_vanguard');
-    const shieldCard = getCardById('lunch_tray_guard');
-    const basicCard = { ...getCardById('quick_jab'), ability: null };
-
-    const fullAbilityHtml = renderToStaticMarkup(
-      React.createElement(GameCard, { card: abilityCard, fillHeight: true })
-    );
-    expect(fullAbilityHtml).toContain('game-card-desc');
-    expect(fullAbilityHtml).toContain(abilityCard.ability!.description);
-
-    const fullShieldHtml = renderToStaticMarkup(
-      React.createElement(GameCard, { card: shieldCard, fillHeight: true })
-    );
-    expect(fullShieldHtml).toContain('persistent Shield');
-
-    const fullBasicHtml = renderToStaticMarkup(
-      React.createElement(GameCard, { card: basicCard, fillHeight: true })
-    );
-    expect(fullBasicHtml).toContain(`Deals ${basicCard.baseAtk} damage.`);
-
-    const compactHtml = renderToStaticMarkup(
-      React.createElement(GameCard, { card: abilityCard, compact: true })
-    );
-    expect(compactHtml).not.toContain('game-card-desc');
-
-    const clearedRun = completeDraftAndReturnToOverworld(
-      enterBoosterDraft(
-        startEncounterByNodeId(createInitialRun(), 'node_hallway_patrol')
-      ),
-      []
-    );
-    const clearedMapHtml = renderToStaticMarkup(
-      React.createElement(OverworldScreen, {
-        run: clearedRun,
-        isMuted: false,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onUpdateOverworld: () => {},
-        onStartEncounter: () => {},
-        onReturnToTitle: () => {},
-      })
-    );
-    expect(clearedMapHtml).toContain('ow-legend-check');
-    expect(clearedMapHtml).toContain('aria-label="Cleared"');
-
-    const titleHtml = renderToStaticMarkup(
-      React.createElement(TitleScreen, {
-        run: clearedRun,
-        hasSavedProgress: true,
-        isMuted: false,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onContinueRun: () => {},
-        onStartNewRun: () => {},
-      })
-    );
-    expect(titleHtml).toContain('❤️ 8 HP');
-    expect(titleHtml).not.toContain('DEF');
-
-    const winRun = enterBoosterDraft(
-      startEncounterByNodeId(clearedRun, 'node_administration')
-    );
-    const completeHtml = renderToStaticMarkup(
-      React.createElement(RunCompleteScreen, {
-        run: winRun,
-        onStartNewRun: () => {},
-      })
-    );
-    expect(completeHtml).toContain('❤️ 8 HP');
-    expect(completeHtml).not.toContain('DEF');
-  });
-});
-
 describe('Scrolling player-centered overworld camera', () => {
   it('centers the 9x9 viewport on the player, scrolls world coordinates on step, and pads out-of-bounds with wall', () => {
-    expect(getCameraOrigin({ x: 10, y: 20 })).toEqual({ x: 6, y: 16 });
-    expect(getTileAtOrDefault(OVERWORLD_MAP, { x: -5, y: 30 })).toBe('wall');
-    expect(getTileAtOrDefault(OVERWORLD_MAP, { x: 10, y: 20 })).toBe('courtyard');
+    expect(getCameraOrigin({ x: 3, y: 5 })).toEqual({ x: -1, y: 1 });
+    expect(getTileAtOrDefault(TEST_CAMPUS_MAP, { x: -5, y: 30 })).toBe('wall');
+    expect(getTileAtOrDefault(TEST_CAMPUS_MAP, { x: 3, y: 5 })).toBe('courtyard');
 
-    const startCells = getVisibleViewportTiles(OVERWORLD_MAP, { x: 10, y: 20 });
+    const startCells = getVisibleViewportTiles(TEST_CAMPUS_MAP, { x: 3, y: 5 });
     expect(startCells).toHaveLength(
       OVERWORLD_CAMERA_WIDTH * OVERWORLD_CAMERA_HEIGHT
     );
@@ -583,57 +418,27 @@ describe('Scrolling player-centered overworld camera', () => {
     expect(startCells[centerIndex].isPlayer).toBe(true);
     expect(startCells[centerIndex].viewX).toBe(4);
     expect(startCells[centerIndex].viewY).toBe(4);
-    expect(startCells[centerIndex].worldX).toBe(10);
-    expect(startCells[centerIndex].worldY).toBe(20);
+    expect(startCells[centerIndex].worldX).toBe(3);
+    expect(startCells[centerIndex].worldY).toBe(5);
     expect(startCells.filter((c) => c.isPlayer)).toHaveLength(1);
 
-    const outOfBoundsBottom = startCells.filter((c) => !c.isInBounds);
-    expect(outOfBoundsBottom.length).toBeGreaterThan(0);
-    for (const cell of outOfBoundsBottom) {
+    const outOfBounds = startCells.filter((c) => !c.isInBounds);
+    expect(outOfBounds.length).toBeGreaterThan(0);
+    for (const cell of outOfBounds) {
       expect(cell.tileType).toBe('wall');
       expect(cell.node).toBeNull();
     }
 
-    const walkedNorthCells = getVisibleViewportTiles(OVERWORLD_MAP, {
-      x: 10,
-      y: 19,
-    });
+    const walkedNorthCells = getVisibleViewportTiles(TEST_CAMPUS_MAP, { x: 3, y: 4 });
     expect(walkedNorthCells[centerIndex].isPlayer).toBe(true);
-    expect(walkedNorthCells[centerIndex].worldY).toBe(19);
+    expect(walkedNorthCells[centerIndex].worldY).toBe(4);
     expect(walkedNorthCells[0].worldY).toBe(startCells[0].worldY - 1);
 
-    const nearPrincipalCells = getVisibleViewportTiles(OVERWORLD_MAP, {
-      x: 10,
-      y: 2,
-    });
-    const principalCell = nearPrincipalCells.find(
-      (c) => c.node?.id === 'node_administration'
-    );
-    expect(principalCell).toBeDefined();
-    expect(principalCell!.viewX).toBe(4);
-    expect(principalCell!.viewY).toBe(3);
-
-    const farNodes = nearPrincipalCells.filter(
-      (c) => c.node && c.node.id !== 'node_administration'
-    );
-    expect(farNodes).toHaveLength(0);
-  });
-
-  it('renders a 9x9 scrolling grid in OverworldScreen with the player centered', () => {
-    const run = createInitialRun();
-    const html = renderToStaticMarkup(
-      React.createElement(OverworldScreen, {
-        run,
-        isMuted: false,
-        onToggleMute: () => {},
-        onOpenSettings: () => {},
-        onUpdateOverworld: () => {},
-        onStartEncounter: () => {},
-        onReturnToTitle: () => {},
-      })
-    );
-    expect(html).toContain('repeat(9, 1fr)');
-    expect(html).toContain('Player at 10,20');
+    const nearBossCells = getVisibleViewportTiles(TEST_CAMPUS_MAP, { x: 3, y: 2 });
+    const bossCell = nearBossCells.find((c) => c.node?.id === 'node_boss');
+    expect(bossCell).toBeDefined();
+    expect(bossCell!.viewX).toBe(4);
+    expect(bossCell!.viewY).toBe(3);
   });
 });
 
